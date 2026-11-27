@@ -77,8 +77,9 @@ class Gemini:
             if r.status_code != 200:
                 raise GeminiError(f"Gemini HTTP {r.status_code}: {r.text[:300]}")
             try:
-                text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                parts = r.json()["candidates"][0]["content"]["parts"]
+                text = next(p["text"] for p in parts if "text" in p and not p.get("thought"))
                 return json.loads(text)
-            except (KeyError, IndexError, json.JSONDecodeError) as e:
+            except (KeyError, IndexError, StopIteration, json.JSONDecodeError) as e:
                 raise GeminiError(f"Unexpected Gemini response: {r.text[:300]}") from e
         raise GeminiError(f"Gemini busy after retries: HTTP {last.status_code if last else '?'}")
