@@ -1,0 +1,60 @@
+:root {
+  --bg: #0f1115; --card: #171a21; --line: #262b36; --fg: #e8eaf0; --muted: #8a93a6;
+  --high: #ff5d5d; --medium: #ffb547; --low: #6fb3ff; --ok: #3fd18b; --accent: #7c6cff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 32px 24px 8px; max-width: 1180px; margin: auto; }
+header h1 { margin: 0; font-size: 32px; letter-spacing: -0.5px; }
+header h1 span { color: var(--accent); }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 720px; }
+main { max-width: 1180px; margin: auto; padding: 16px 24px 40px; }
+footer { text-align: center; padding: 24px; }
+footer a { color: var(--muted); }
+h2 { font-size: 16px; margin: 0 0 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.big { font-size: 18px; margin: 0 0 6px; }
+.drop { text-align: center; padding: 56px 16px; border-style: dashed; cursor: pointer; transition: border-color .15s; }
+.drop.over { border-color: var(--accent); }
+.grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+.grid.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 860px) { .grid, .grid.two { grid-template-columns: 1fr; } }
+.canvas-wrap { position: relative; }
+canvas, figure img { width: 100%; height: auto; display: block; border-radius: 8px; }
+figure { margin: 0 0 16px; }
+figcaption { font-weight: 600; margin-bottom: 8px; }
+.side { display: flex; flex-direction: column; }
+#leaks { list-style: none; padding: 0; margin: 0 0 12px; max-height: 460px; overflow: auto; }
+#leaks li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 10px 6px; border-top: 1px solid var(--line); cursor: pointer; }
+#leaks li:hover, #leaks li.hl { background: #1d212a; }
+#leaks li.off .t { opacity: .45; text-decoration: line-through; }
+.t b { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; margin-right: 6px; color: #111; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.reason { color: var(--muted); font-size: 13px; }
+.sev-high { background: var(--high); } .sev-medium { background: var(--medium); } .sev-low { background: var(--low); }
+button, a.primary { font: inherit; cursor: pointer; border-radius: 9px; border: 0; padding: 11px 18px; text-decoration: none; display: inline-block; }
+.primary { background: var(--accent); color: white; font-weight: 600; }
+.primary:disabled { opacity: .5; cursor: wait; }
+.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.link { background: none; color: var(--accent); padding: 0; font-size: inherit; text-decoration: underline; }
+.status { padding: 14px 16px; border-radius: 10px; background: #1b1f2a; border: 1px solid var(--line); margin-bottom: 16px; }
+.status.err { border-color: var(--high); color: #ffd0d0; }
+.status .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: s 0.8s linear infinite; margin-right: 8px; vertical-align: -2px; }
+@keyframes s { to { transform: rotate(360deg); } }
+.attack { border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 14px; }
+.attack.bad { background: #2a1717; border: 1px solid #5a2626; }
+.attack .g { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.attack .guess { font-size: 17px; font-weight: 600; margin: 2px 0; }
+.verdict { border-radius: 12px; padding: 18px; font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+.verdict.ok { background: #12291f; border: 1px solid #1f5a3d; color: #b9f5d6; }
+.verdict.warn { background: #2d2412; border: 1px solid #6a5220; color: #ffe3a8; }
+.verdict .sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 4px; }
+.gran { display: flex; gap: 4px; margin: 8px 0; }
+.gran span { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.gran span.on { background: var(--high); }
+.gran.safe span.on { background: var(--ok); }
+.clues { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+#rounds li { margin-bottom: 8px; }
+.actions { display: flex; gap: 10px; }

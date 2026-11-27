@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doxx-check: see what your photo gives away</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%237c6cff%22/%3E%3Crect x=%224%22 y=%224%22 width=%224%22 height=%224%22 fill=%22white%22/%3E%3Crect x=%228%22 y=%228%22 width=%224%22 height=%224%22 fill=%22white%22/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+  <h1>Doxx<span>-check</span></h1>
+  <p>Find what in a photo gives away where you are, hide it properly, then let an attacker try to break the redaction.</p>
+</header>
+
+<main>
+  <section id="drop" class="card drop">
+    <input id="file" type="file" accept="image/*" hidden>
+    <p class="big">Drop a photo here or <button id="pick" class="link">choose one</button></p>
+    <p class="muted">Photos are processed in memory and never stored. Metadata (GPS, device) is always removed from the output.</p>
+  </section>
+
+  <section id="status" class="status" hidden></section>
+
+  <section id="scan" hidden>
+    <div class="grid">
+      <div class="card">
+        <div class="canvas-wrap"><canvas id="cv"></canvas></div>
+      </div>
+      <div class="card side">
+        <div id="attack-before" class="attack bad"></div>
+        <h2>What gives you away <span id="count" class="muted"></span></h2>
+        <ul id="leaks"></ul>
+        <button id="go" class="primary">Redact &amp; verify</button>
+        <p class="muted small">Untick anything you're fine sharing. Redaction uses size-relative pixelation, not blur: blurred text and faces can be recovered.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <div id="verdict" class="verdict"></div>
+    <div class="grid two">
+      <figure class="card"><figcaption>Before</figcaption><img id="img-before" alt="original"></figure>
+      <figure class="card"><figcaption>After <span class="muted">(metadata removed)</span></figcaption><img id="img-after" alt="redacted"></figure>
+    </div>
+    <div class="grid two">
+      <div class="card"><h2>Attacker vs original</h2><div id="att-b"></div></div>
+      <div class="card"><h2>Attacker vs redacted</h2><div id="att-a"></div></div>
+    </div>
+    <div class="card"><h2>Verification rounds</h2><ol id="rounds"></ol></div>
+    <div class="actions">
+      <a id="dl" class="primary" download="doxx-checked.jpg">Download safe photo</a>
+      <button id="again" class="ghost">Check another photo</button>
+    </div>
+  </section>
+</main>
+
+<footer class="muted small">Doxx-check · SLAY HACKS 2026 · <a href="/label">labelling tool</a></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
