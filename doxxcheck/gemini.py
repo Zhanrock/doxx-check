@@ -33,28 +33,34 @@ class Gemini:
         self._last = 0.0
         self.calls = 0
 
-    def ask(self, prompt: str, image: bytes, mime: str, schema: dict, temperature: float = 0.2) -> dict:
-        key = hashlib.sha256(
-            self.model.encode() + prompt.encode() + json.dumps(schema, sort_keys=True).encode() + image
-        ).hexdigest()
+    def ask(self, prompt: str, image, mime: str, schema: dict, temperature: float = 0.2) -> dict:
+        """`image` is one image (bytes), a list of images (labelled "Photo 1", "Photo 2", ...), or None."""
+        images = [] if image is None else [image] if isinstance(image, (bytes, bytearray)) else list(image)
+        h = hashlib.sha256(self.model.encode() + prompt.encode() + json.dumps(schema, sort_keys=True).encode())
+        for im in images:
+            h.update(hashlib.sha256(im).digest())
+        key = h.hexdigest()
         if self.cache:
             hit = self.cache / f"{key}.json"
             if hit.exists():
                 return json.loads(hit.read_text())
-        out = self._call(prompt, image, mime, schema, temperature)
+        out = self._call(prompt, images, mime, schema, temperature)
         if self.cache:
             self.cache.mkdir(parents=True, exist_ok=True)
             (self.cache / f"{key}.json").write_text(json.dumps(out))
         return out
 
-    def _call(self, prompt, image, mime, schema, temperature) -> dict:
+    def _call(self, prompt, images, mime, schema, temperature) -> dict:
         if not self.api_key:
             raise GeminiError("GEMINI_API_KEY is not set")
+        parts = []
+        for i, im in enumerate(images, 1):
+            if len(images) > 1:
+                parts.append({"text": f"Photo {i}:"})
+            parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(im).decode()}})
+        parts.append({"text": prompt})
         body = {
-            "contents": [{"parts": [
-                {"inline_data": {"mime_type": mime, "data": base64.b64encode(image).decode()}},
-                {"text": prompt},
-            ]}],
+            "contents": [{"parts": parts}],
             "generationConfig": {
                 "responseMimeType": "application/json",
                 "responseSchema": schema,

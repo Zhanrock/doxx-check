@@ -1,35 +1,12 @@
 // Doxx-check front end: upload -> scan -> choose -> redact & verify.
-const $ = (id) => document.getElementById(id);
-const GRAN = ["exact_address", "street", "neighbourhood", "city", "country", "none"];
-const GRAN_LABEL = { exact_address: "Exact address", street: "Street", neighbourhood: "Neighbourhood",
-  city: "City", country: "Country only", none: "Nothing" };
-const COLORS = { high: "#ff5d5d", medium: "#ffb547", low: "#6fb3ff" };
 const SOURCE = { detector: "vision model", attacker: "attacker", face_model: "face model", exif: "file metadata" };
-
 let state = { file: null, url: null, scan: null, img: null, on: new Set(), hl: null };
-
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-function status(msg, err = false) {
-  const el = $("status");
-  if (!msg) { el.hidden = true; return; }
-  el.hidden = false;
-  el.className = "status" + (err ? " err" : "");
-  el.innerHTML = err ? esc(msg) : `<span class="spin"></span>${esc(msg)}`;
-}
-
-function granBar(g) {
-  const idx = GRAN.indexOf(g);
-  const lvl = idx < 0 ? 0 : 5 - idx; // 5 = exact address, 0 = nothing
-  const safe = lvl <= 1;
-  return `<div class="gran${safe ? " safe" : ""}">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= lvl ? "on" : ""}"></span>`).join("")}</div>`;
-}
 
 function attackHtml(a) {
   const clues = a.clues.length
     ? `<ul class="clues">${a.clues.map((c) => `<li>${esc(c.what)}</li>`).join("")}</ul>` : `<p class="muted small">No usable clues.</p>`;
-  return `<div class="g">Attacker's best guess · ${esc(GRAN_LABEL[a.granularity] || a.granularity)} · ${Math.round(a.confidence * 100)}% sure</div>
-    <div class="guess">${esc(a.location_guess || "—")}</div>${granBar(a.granularity)}
+  return `<div class="g">What a stranger can work out · ${Math.round(a.confidence * 100)}% sure</div>
+    <div class="guess">${esc(GRAN_LABEL[a.granularity] || a.granularity)}</div>${granBar(a.granularity)}
     <div class="small">${a.clues.length} clue${a.clues.length === 1 ? "" : "s"} used</div>${clues}`;
 }
 
@@ -108,9 +85,6 @@ async function doScan(file) {
   } catch (e) { status("Scan failed: " + e.message, true); }
 }
 
-function loadImg(src) {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-}
 
 async function doRedact() {
   $("go").disabled = true;

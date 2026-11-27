@@ -1,41 +1,38 @@
-# Eval set
+# Eval
 
-The point of the eval is one table a judge can't argue with: what Doxx-check catches that a plain "what's private in this photo?" prompt misses, and what an attacker still gets after blur vs after Doxx-check.
+There are two evals. The **profile audit** eval is the one that goes in the video.
 
-## Building the photo set (about 2 hours)
+## 1. Profile audit: personas (main, about 2–3 hours)
 
-Take **25–35 photos of your own** on a phone, the way people actually post: selfies, food, a desk, a street, a bus stop, a void deck, a room. Plant one to four leaks in most of them. Mix easy and hard:
+A persona is a fake person's feed: 10–15 photos that a real person might post over a few weeks, all built around one **fake home base**. The eval checks whether the attacker's guess about that home is actually correct, for the best single post on its own, for all posts together, and after Doxx-check's fix.
 
-| Easy | Hard |
-|---|---|
-| house or unit number on a door | block number far in the background |
-| parcel or mail label on a table | reflection in sunglasses, a window or a phone screen |
-| bus stop name, MRT sign | bus route number on a passing bus |
-| street sign | school or company crest on a uniform, lanyard or bag |
-| laptop screen with readable text | boarding pass or ticket barcode at an angle |
+**Pick the home base:** a public place or a consenting friend's building, **never your own address**. A condo lobby, a hostel, an HDB block where a friend agreed, a dorm. Write its address down.
 
-Rules:
-- Only your own photos, only people who agreed, and no one else's real address or documents. Use your own items or obvious fakes.
-- Keep a few photos with **no** leaks, so precision means something.
-- Leave GPS location on in the camera for a few of them, so the metadata check shows up.
-- Put the files in `eval/photos/`. This folder is git-ignored; only the results get committed.
+**Shoot 10–15 posts around it,** the way people actually post:
+- 3–4 "at home" shots near a window, with the view outside (the same view in two of them is a good repeated clue)
+- the nearest bus stop or station sign, once, half in frame
+- a takeaway or parcel on the table with part of a label visible
+- a gym, a cafe or a shop in the neighbourhood
+- 3–5 harmless ones (food close-ups, a sunset, a desk) so the keystones mean something
+- turn on location in the camera for one or two of them, so the GPS check shows up
 
-## Labelling (about 30 minutes)
+**Save them** as `eval/personas/<name>/01.jpg, 02.jpg, …` in posting order, plus `truth.json`:
 
-Run `python app.py`, open `http://localhost:8000/label`, load the folder, drag a box around each leak, pick its category, and export `labels.json` into `eval/photos/`.
-
-**Human baseline (optional, strengthens the result):** ask two or three friends to open the same page, spend at most 30 seconds per photo, and box everything they think gives the location away. Save each export as `eval/photos/human_<name>.json` and pass them with `--humans`.
-
-## Running
-
-```bash
-python eval/run_eval.py --photos eval/photos --labels eval/photos/labels.json \
-    --humans eval/photos/human_a.json eval/photos/human_b.json
+```json
+{"home": "Blk 123 Jurong West St 41, Singapore 640123"}
 ```
 
-It spaces API calls about 6.5 s apart to stay inside free-tier limits, so 30 photos take a while and use roughly 200–270 requests. If the daily quota runs out, run it again the next day: every finished call is cached, so it picks up where it stopped. `--limit 5` does a quick trial run, and `--no-redaction` measures detection only (about a third of the calls).
+Two or three personas make a convincing table. One persona in Bangkok (where you are now) and one built from photos you already have from Singapore works well. `eval/personas/` is git-ignored, so the photos never get committed.
 
-## What it measures
+**Run:** `python eval/run_audit_eval.py --personas eval/personas`. Calls are spaced about 6.5 s apart for free-tier limits; a 12-post persona uses about 25 calls. If the daily quota runs out, run it again the next day: finished calls are cached. `--skip-single` drops the per-post baseline to save calls.
 
-- **Detection recall and precision** for Doxx-check, the plain one-line prompt, and each human. A labelled leak counts as found if any predicted box overlaps it loosely, since model boxes are rough. Landmarks are left out, because they're kept by design.
-- **Redaction:** with every labelled leak hidden, how often the attacker still reads a clue from a hidden region, and how specific its location guess is (5 = exact address … 0 = nothing), for blur, one pass of pixelation, and the full Doxx-check loop.
+## 2. Single photo: detection and blur vs pixelation (optional)
+
+1. Take 25–35 photos with one to four planted leaks each, plus a few with none.
+2. Box every leak at `http://localhost:8000/label` and export `labels.json` into `eval/photos/`.
+3. Optionally, have 2–3 friends label the same photos in 30 seconds each, saved as `human_<name>.json`.
+4. Run `python eval/run_eval.py --photos eval/photos --labels eval/photos/labels.json --humans eval/photos/human_*.json`.
+
+It reports detection recall and precision vs a plain one-line prompt and the humans, and what an attacker still reads from hidden regions after blur vs pixelation vs the full loop.
+
+Rules for both: your own photos only, people only with consent, and no one else's real address or documents.

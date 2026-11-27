@@ -46,6 +46,18 @@ class FakeGemini(Gemini):
             gran = "street" if clues else "country"
             return {"clues": clues, "location_guess": "Blk 123" if clues else "Singapore?",
                     "granularity": gran, "confidence": 0.8 if clues else 0.2}
+        if prompt == prompts.CROSS_PROMPT:
+            n = len(image)
+            self.cross = getattr(self, "cross", 0) + 1
+            fixed = self.cross > getattr(self, "cross_until_fixed", 99)
+            photos = [{"photo": i + 1, "importance": "none", "clues": []} for i in range(n)]
+            if n >= 2 and not fixed:
+                photos[1] = {"photo": 2, "importance": "keystone",
+                             "clues": [{"what": "BLK 123 seen from window", "box_2d": SIGN, "specificity": "high"}]}
+            gran = "city" if fixed or n < 2 else "street"
+            return {"photos": photos, "home_guess": "SECRET-GUESS Blk 123", "granularity": gran, "confidence": 0.7}
+        if prompt.startswith(prompts.JUDGE_PROMPT[:30]):
+            return {"correct_level": "street" if "Blk 123" in prompt else "city", "why": "test"}
         if prompt == prompts.BASELINE_PROMPT:
             return {"items": [{"label": "sign", "box_2d": SIGN}]}
         raise AssertionError("unexpected prompt")
@@ -160,3 +172,53 @@ def test_eval_runs(tmp_path, monkeypatch):
     res = json.loads((tmp_path / "out" / "results.json").read_text())
     assert res["detection"]["doxx-check"][0] == 1 and res["detection"]["human:h1"][0] == 1
     assert "doxx-check loop" in res["redaction"]
+
+
+def test_audit_and_fix_loop():
+    from doxxcheck import audit
+    g = FakeGemini()
+    imgs = [make_img() for _ in range(4)]
+    res = audit.audit(g, imgs)
+    assert [c["k"] for c in res["checkpoints"]] == [1, 2, 3, 4]
+    assert res["checkpoints"][0]["granularity"] == "city" and res["final"]["granularity"] == "street"
+    assert res["final"]["photos"][1]["importance"] == "keystone"
+    g.cross_until_fixed = g.cross  # the next attack sees the fixed set
+    fx = audit.fix(g, imgs, res["final"])
+    assert fx["verified"] and fx["rounds"][0]["fixed_photos"] == [1]
+    assert not np.array_equal(fx["images"][1], imgs[1]) and np.array_equal(fx["images"][0], imgs[0])
+
+
+def test_audit_api_never_leaks_guess(monkeypatch):
+    import app as appmod
+    g = FakeGemini()
+    monkeypatch.setattr(appmod, "gemini", g)
+    c = TestClient(appmod.app)
+    ok, buf = cv2.imencode(".jpg", make_img())
+    files = [("files", (f"{i}.jpg", buf.tobytes(), "image/jpeg")) for i in range(3)]
+    r = c.post("/api/audit", files=files)
+    assert r.status_code == 200, r.text
+    assert "SECRET-GUESS" not in r.text and r.json()["final"]["granularity"] == "street"
+    g.cross_until_fixed = g.cross
+    r2 = c.post("/api/audit/fix", json={"audit_id": r.json()["audit_id"]})
+    assert r2.status_code == 200 and "SECRET-GUESS" not in r2.text
+    assert r2.json()["verified"] and r2.json()["photos"][1]["changed"]
+    # single-photo flow hides the guess too
+    r3 = c.post("/api/scan", files={"file": ("a.jpg", buf.tobytes(), "image/jpeg")})
+    assert "location_guess" not in r3.text
+    assert c.post("/api/audit", files=files[:1]).status_code == 400
+
+
+def test_audit_eval_runs(tmp_path, monkeypatch):
+    import json, sys
+    sys.path.insert(0, "eval")
+    import run_audit_eval
+    d = tmp_path / "personas" / "p1"; d.mkdir(parents=True)
+    for i in range(3):
+        cv2.imwrite(str(d / f"{i:02d}.jpg"), make_img())
+    (d / "truth.json").write_text(json.dumps({"home": "Blk 123 Jurong West"}))
+    g = FakeGemini(); g.cross_until_fixed = 3 + 3  # 3 single-post calls + 3 checkpoints
+    monkeypatch.setattr(run_audit_eval, "Gemini", lambda: g)
+    monkeypatch.setattr(sys, "argv", ["x", "--personas", str(tmp_path / "personas"), "--out", str(tmp_path / "o")])
+    run_audit_eval.main()
+    row = json.loads((tmp_path / "o" / "audit_results.json").read_text())["rows"][0]
+    assert row["together_correct"] == "street" and row["after_fix_claimed"] == "city" and row["posts_edited"] == 1

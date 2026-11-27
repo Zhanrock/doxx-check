@@ -3,59 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Doxx-check: see what your photo gives away</title>
+<title>Doxx-check: could a stranger find your home from your posts?</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%237c6cff%22/%3E%3Crect x=%224%22 y=%224%22 width=%224%22 height=%224%22 fill=%22white%22/%3E%3Crect x=%228%22 y=%228%22 width=%224%22 height=%224%22 fill=%22white%22/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
   <h1>Doxx<span>-check</span></h1>
-  <p>Find what in a photo gives away where you are, hide it properly, then let an attacker try to break the redaction.</p>
+  <p>No single post gives your home away. A dozen of them together often do. Doxx-check attacks your posts the way a stalker would, finds the few that do the damage, fixes them, and attacks again to prove it worked.</p>
+  <nav class="tabs">
+    <button class="tab on" data-tab="audit">Audit my posts</button>
+    <button class="tab" data-tab="single">Check one photo</button>
+  </nav>
 </header>
 
 <main>
-  <section id="drop" class="card drop">
-    <input id="file" type="file" accept="image/*" hidden>
-    <p class="big">Drop a photo here or <button id="pick" class="link">choose one</button></p>
-    <p class="muted">Photos are processed in memory and never stored. Metadata (GPS, device) is always removed from the output.</p>
-  </section>
+  <div id="status" class="status" hidden></div>
 
-  <section id="status" class="status" hidden></section>
+  <!-- ============ PROFILE AUDIT ============ -->
+  <div id="tab-audit">
+    <section id="a-drop" class="card drop">
+      <input id="a-file" type="file" accept="image/*" multiple hidden>
+      <p class="big">Drop 2–20 of your recent posts here or <button id="a-pick" class="link">choose them</button></p>
+      <p class="muted">They're put in the order they were taken. Photos stay in memory and are never stored.
+        You'll see how specific a stranger's guess gets and which posts cause it, never the guess itself.</p>
+    </section>
 
-  <section id="scan" hidden>
-    <div class="grid">
+    <section id="a-ready" hidden>
+      <div class="card"><div id="a-strip" class="strip"></div>
+        <div class="actions"><button id="a-run" class="primary">Run the attack</button><button id="a-clear" class="ghost">Start over</button></div></div>
+    </section>
+
+    <section id="a-result" hidden>
+      <div id="a-verdict" class="verdict"></div>
+      <div class="card"><h2>How the guess narrows as you keep posting</h2><div id="a-timeline" class="timeline"></div></div>
       <div class="card">
-        <div class="canvas-wrap"><canvas id="cv"></canvas></div>
+        <h2>Your posts <span class="muted small">red = keystone: without it the guess gets much vaguer</span></h2>
+        <div id="a-grid" class="pgrid"></div>
       </div>
-      <div class="card side">
-        <div id="attack-before" class="attack bad"></div>
-        <h2>What gives you away <span id="count" class="muted"></span></h2>
-        <ul id="leaks"></ul>
-        <button id="go" class="primary">Redact &amp; verify</button>
-        <p class="muted small">Untick anything you're fine sharing. Redaction uses size-relative pixelation, not blur: blurred text and faces can be recovered.</p>
+      <div class="actions" id="a-actions">
+        <button id="a-fix" class="primary">Fix the keystones &amp; attack again</button>
+        <button id="a-again" class="ghost">Audit other posts</button>
       </div>
-    </div>
-  </section>
+      <div class="card" id="a-rounds-card" hidden><h2>Fix rounds</h2><ol id="a-rounds"></ol></div>
+    </section>
+  </div>
 
-  <section id="result" hidden>
-    <div id="verdict" class="verdict"></div>
-    <div class="grid two">
-      <figure class="card"><figcaption>Before</figcaption><img id="img-before" alt="original"></figure>
-      <figure class="card"><figcaption>After <span class="muted">(metadata removed)</span></figcaption><img id="img-after" alt="redacted"></figure>
-    </div>
-    <div class="grid two">
-      <div class="card"><h2>Attacker vs original</h2><div id="att-b"></div></div>
-      <div class="card"><h2>Attacker vs redacted</h2><div id="att-a"></div></div>
-    </div>
-    <div class="card"><h2>Verification rounds</h2><ol id="rounds"></ol></div>
-    <div class="actions">
-      <a id="dl" class="primary" download="doxx-checked.jpg">Download safe photo</a>
-      <button id="again" class="ghost">Check another photo</button>
-    </div>
-  </section>
+  <!-- ============ SINGLE PHOTO ============ -->
+  <div id="tab-single" hidden>
+    <section id="drop" class="card drop">
+      <input id="file" type="file" accept="image/*" hidden>
+      <p class="big">Drop one photo here or <button id="pick" class="link">choose one</button></p>
+      <p class="muted">Metadata (GPS, device) is always removed from the output.</p>
+    </section>
+
+    <section id="scan" hidden>
+      <div class="grid">
+        <div class="card"><div class="canvas-wrap"><canvas id="cv"></canvas></div></div>
+        <div class="card side">
+          <div id="attack-before" class="attack bad"></div>
+          <h2>What gives you away <span id="count" class="muted"></span></h2>
+          <ul id="leaks"></ul>
+          <button id="go" class="primary">Redact &amp; verify</button>
+          <p class="muted small">Untick anything you're fine sharing. Redaction uses size-relative pixelation, not blur: blurred text and faces can be recovered.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" hidden>
+      <div id="verdict" class="verdict"></div>
+      <div class="grid two">
+        <figure class="card"><figcaption>Before</figcaption><img id="img-before" alt="original"></figure>
+        <figure class="card"><figcaption>After <span class="muted">(metadata removed)</span></figcaption><img id="img-after" alt="redacted"></figure>
+      </div>
+      <div class="grid two">
+        <div class="card"><h2>Attacker vs original</h2><div id="att-b"></div></div>
+        <div class="card"><h2>Attacker vs redacted</h2><div id="att-a"></div></div>
+      </div>
+      <div class="card"><h2>Verification rounds</h2><ol id="rounds"></ol></div>
+      <div class="actions">
+        <a id="dl" class="primary" download="doxx-checked.jpg">Download safe photo</a>
+        <button id="again" class="ghost">Check another photo</button>
+      </div>
+    </section>
+  </div>
 </main>
 
-<footer class="muted small">Doxx-check · SLAY HACKS 2026 · <a href="/label">labelling tool</a></footer>
+<footer class="muted small">Doxx-check · SLAY HACKS 2026 · checked against an AI attacker, not every human expert · <a href="/label">labelling tool</a></footer>
+<script src="/static/common.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/audit.js"></script>
 </body>
 </html>

@@ -1,38 +1,50 @@
 # Doxx-check
 
-**Blurring a photo doesn't hide what's in it. Doxx-check finds what in a photo gives away where you are, pixelates it properly, then attacks its own output and only calls the photo safe when the attacker comes up empty.**
+**No single post gives your home away. A dozen of them together often do. Doxx-check attacks your recent posts the way a stalker would, finds the few posts that do the damage, fixes them, and attacks again to prove it worked.**
 
 Built for [SLAY HACKS 2026](https://slayy-hacks.devpost.com).
 
 ## The problem
 
-People check a photo for their face and maybe their house number before posting. They miss the rest: a block number on a void deck pillar, a parcel label on the table, a uniform crest, a bus route board, a reflection in sunglasses, and the GPS coordinates stored in the file. Investigators and stalkers read these clues for a living, and today a vision model reads them for free.
+In 2019 a man found a Japanese pop singer's home from her selfies: he spotted a station reflected in her eyes, matched it on Street View, waited there and followed her home ([SCMP](https://www.scmp.com/week-asia/people/article/3052704/japanese-sex-pest-jailed-stalking-pop-idol-ena-matsuoka-using)). It took him patience across many posts. Today a free vision model does the same reasoning in under a minute.
 
-The usual fix makes it worse. Blur feels safe, but blurred text and faces can be recovered or re-identified ([McPherson et al., 2016](https://arxiv.org/abs/1609.00408)), and our own experiments agree. Existing tools redact and then trust themselves. Nothing checks whether the redaction actually worked.
+Most people who post a lot (small creators, streamers, anyone with an audience of strangers) check each photo for their face and maybe a house number. Nobody checks what their posts reveal **together**: the same window view twice, a bus stop in one, a uniform crest in another, a parcel label in a third. Each looks harmless; together they point to a street.
+
+Existing tools look at one image at a time, redact, and trust themselves. Many still blur, and blurred text and faces can be recovered ([McPherson et al., 2016](https://arxiv.org/abs/1609.00408)).
+
+## Who it's for
+
+People with an audience they don't know: creators, streamers, anyone whose posts reach thousands of strangers, and people who need to stay unfindable, like someone who moved away from an abusive ex. It's a one-off audit, not something you run on every post.
+
+## What it does
+
+1. **Audit my posts.** Upload 2–20 recent posts. A cross-post attacker reads them all at once, in posting order, trying to work out where you live. You see how specific its guess gets as the posts add up ("after 3 posts: city … after 12: street") and which posts are **keystones**, the ones without which the guess falls apart.
+2. **Fix and re-attack.** Doxx-check pixelates the clues in the keystone posts, then attacks the whole set again. It repeats until the attacker can't get past your city, then gives you clean copies with all metadata (GPS, device, time) removed.
+3. **Check one photo.** The same idea on a single image, with a detector, an attacker and a local face model, plus an attack-verify loop that pixelates harder wherever the attacker can still read something.
+
+## Designed not to help stalkers
+
+The attacker's actual guess **never leaves the server**. You see how specific it is and which posts and clues caused it, never the location itself. The person auditing already knows where they live; someone uploading a stranger's photos learns nothing about where that stranger lives.
+
+## Results
+
+Measured with `eval/run_audit_eval.py` on test personas built from our own photos, scoring whether the attacker's guess was actually *correct* (a separate judge call compares it with the true address) rather than how confident it sounded. Numbers go here once the eval has run; see `eval/results/audit_results.md`.
 
 ## How it works
 
 ```
-photo ─┬─> vision model: "what gives this person away?" ──┐
-       ├─> attacker model: "locate and identify them"  ───┼─> leaks (you choose what to keep)
-       ├─> local face model (YuNet)                    ───┤
-       └─> file metadata (GPS, device, time)           ───┘
-                                                           │
-      ┌──────────── redact: size-relative pixelation <────┘
-      │                         ▲
-      └─> attacker re-runs ─────┤ still reads it? pixelate that region harder (6 → 4 → 3 cells → solid)
-                                │ new clue?      hide it too
-                                └ nothing left?  verified, download
+posts 1..N ─> cross-post attacker (one multi-image call) ─> per-post clues + keystones + how specific
+                │  repeated on posts 1..k to show the guess narrowing over time
+                ▼
+        pixelate keystone clues (size-relative blocks, never blur)
+                ▼
+        attack the whole set again ──> still finds you? escalate / next keystone ──┐
+                ▲                                                                   │
+                └───────────────────────────────────────────────────────────────────┘
+                          no more specific than your city? → verified, download clean copies
 ```
 
-- **Two models, two jobs.** A detector lists leaks with reasons. A separate attacker prompt plays an OSINT investigator and tries to locate the person. Anything the attacker uses that the detector missed is added.
-- **Size-relative pixelation, not blur.** A fixed block size protects a small face and leaks a big one, so the block size is set by how many cells span each region. Escalation reduces the cells until the attacker gives up.
-- **Verified, not assumed.** After redaction the attacker runs again on the output. The photo is only marked verified when it finds nothing outside areas you chose to keep.
-- **Metadata always stripped.** The output is re-encoded from pixels, so GPS, device and time never survive.
-
-## Results
-
-Measured on our own labelled photo set with `eval/run_eval.py`. Numbers go here once the eval has run on the real photo set; see `eval/results/results.md`.
+Pixelation block size scales with each region, because a fixed block size protects a small clue and leaks a large one: 6 → 4 → 3 cells across, then solid fill.
 
 ## Run it
 
@@ -40,39 +52,31 @@ You need Python 3.10+ and a free Gemini API key from [Google AI Studio](https://
 
 ```bash
 pip install -r requirements.txt
-python scripts/get_models.py          # optional: YuNet face model for the local face pass
-cp .env.example .env                  # then paste your key into .env
+python scripts/get_models.py          # optional: YuNet face model for the single-photo face pass
+cp .env.example .env                  # paste your key into .env (Windows: copy .env.example .env)
 python app.py                         # open http://localhost:8000
 ```
 
-On Windows use `copy .env.example .env`. If you get a "model not found" error, set `GEMINI_MODEL` in `.env` to a Flash model listed in AI Studio.
-
-Responses are cached in `.cache/` by image hash, so a second run on the same photo is instant (handy for demos). Photos themselves are only held in memory for 30 minutes and never written to disk.
+If you get a "model not found" error, set `GEMINI_MODEL` in `.env` to a Flash model listed in AI Studio. Responses are cached in `.cache/` by image hash, so re-running the same photos is instant. Photos are held in memory for 30 minutes and never written to disk.
 
 ### Eval
 
-```bash
-python app.py                         # then open http://localhost:8000/label
-# label each photo's leaks, export labels.json into eval/photos/
-python eval/run_eval.py --photos eval/photos --labels eval/photos/labels.json
-```
+- **Profile audit (main):** `python eval/run_audit_eval.py --personas eval/personas`
+- **Single-photo detection and blur vs pixelation:** `python eval/run_eval.py --photos eval/photos --labels eval/photos/labels.json`
 
-See [`eval/README.md`](eval/README.md) for how the photo set is built and what is measured.
+See [`eval/README.md`](eval/README.md) for how to build the test sets.
 
 ### Tests
 
-```bash
-pip install pytest && python -m pytest -q
-```
-
-The tests use a fake model, so they need no key or network.
+`pip install pytest && python -m pytest -q`. They use a fake model, so they need no key or network.
 
 ## Limitations
 
-- Model boxes can be loose, and very small leaks (a reflection in glasses) are sometimes missed.
-- The attacker and detector come from the same model family, so they can share blind spots. A stronger, different attacker model would make verification stronger.
-- Landmarks and skylines are often the point of the photo, so they're kept by default and reported as accepted risk rather than hidden.
-- Images go to the Gemini API for analysis. An on-device version is future work.
+- It checks against an **AI attacker**, not every human. A skilled GeoGuessr player with unlimited time can read road markings, plants and sun angle. Doxx-check raises the cost of the cheap, fast, automated attack, which is the one that scales.
+- The attacker and the fixer use the same model family, so they can share blind spots. A stronger or different attacker model would make verification stronger.
+- Model boxes can be loose, and small clues (a reflection in glasses) are sometimes missed.
+- The verdict uses how specific the attacker *says* it is. The eval checks whether it is actually right.
+- Photos are sent to the Gemini API for analysis. An on-device version is future work.
 
 ## Built with
 

@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --bg: #0f1115; --card: #171a21; --line: #262b36; --fg: #e8eaf0; --muted: #8a93a6;
   --high: #ff5d5d; --medium: #ffb547; --low: #6fb3ff; --ok: #3fd18b; --accent: #7c6cff;
@@ -58,3 +59,25 @@ button, a.primary { font: inherit; cursor: pointer; border-radius: 9px; border: 
 .clues { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 #rounds li { margin-bottom: 8px; }
 .actions { display: flex; gap: 10px; }
+.tabs { display: flex; gap: 6px; margin-top: 18px; }
+.tab { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 8px 14px; }
+.tab.on { color: var(--fg); border-color: var(--accent); background: #1d1a33; }
+.verdict.bad { background: #2a1717; border: 1px solid #5a2626; color: #ffd0d0; }
+.strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; }
+.thumb { margin: 0; flex: 0 0 120px; }
+.thumb img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; }
+.thumb figcaption { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; }
+.step .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.step .lvl { font-size: 17px; font-weight: 600; margin-top: 2px; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.pcard { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #13161c; }
+.pcard.keystone { border-color: var(--high); box-shadow: 0 0 0 1px var(--high); }
+.pcard.fixed { border-color: var(--ok); }
+.pc-img canvas { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 0; }
+.pc-body { padding: 10px 12px; font-size: 14px; }
+.badge { font-size: 11px; padding: 1px 8px; border-radius: 9px; margin-left: 4px; border: 1px solid var(--line); color: var(--muted); }
+.badge.keystone { background: var(--high); color: #111; border-color: var(--high); }
+.badge.supporting { background: var(--medium); color: #111; border-color: var(--medium); }
+.badge.fixedb { background: var(--ok); color: #111; border-color: var(--ok); }
+.pc-dl { margin-top: 6px; }

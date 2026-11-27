@@ -6,3 +6,4 @@ __pycache__/
 models/*.onnx
 eval/photos/
 .venv/
+eval/personas/
