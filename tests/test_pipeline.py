@@ -236,7 +236,7 @@ def test_timeout_returns_readable_json(monkeypatch):
     c = TestClient(appmod.app, raise_server_exceptions=False)
     ok, buf = cv2.imencode(".jpg", make_img())
     r = c.post("/api/scan", files={"file": ("a.jpg", buf.tobytes(), "image/jpeg")})
-    assert r.status_code == 502 and "longer than 5s" in r.json()["error"]
+    assert r.status_code == 502 and "timed out after 5s" in r.json()["error"]
 
 
 def test_unexpected_error_is_json(monkeypatch):
