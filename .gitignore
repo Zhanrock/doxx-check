@@ -7,3 +7,5 @@ models/*.onnx
 eval/photos/
 .venv/
 eval/personas/
+logs/
+eval/samples/

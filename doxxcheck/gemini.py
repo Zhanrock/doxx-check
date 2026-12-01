@@ -16,6 +16,21 @@ import httpx
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
+LOG = Path(os.environ.get("DOXX_LOG", "logs/gemini.log"))
+
+
+def _log(msg: str) -> None:
+    """Print and append to logs/gemini.log (timings and errors only, never images or keys)."""
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+    print("[gemini]", line, flush=True)
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        with LOG.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
 class GeminiError(RuntimeError):
     pass
 
@@ -83,11 +98,13 @@ class Gemini:
                 r = httpx.post(API.format(model=self.model), json=body, timeout=self.timeout,
                                headers={"x-goog-api-key": self.api_key})
             except httpx.TimeoutException:
+                _log(f"{self.model} {len(images)} image(s) prompt={prompt[:40]!r} -> TIMEOUT after {time.time() - t0:.1f}s")
                 raise GeminiError(f"Gemini took longer than {self.timeout:.0f}s. Try GEMINI_THINKING_LEVEL=low in .env, "
                                   "or a faster model in GEMINI_MODEL.")
             except httpx.HTTPError as e:
                 raise GeminiError(f"Could not reach Gemini: {e.__class__.__name__}: {e}")
-            print(f"[gemini] {self.model} {len(images)} image(s) -> HTTP {r.status_code} in {time.time() - t0:.1f}s", flush=True)
+            _log(f"{self.model} {len(images)} image(s) prompt={prompt[:40]!r} -> HTTP {r.status_code} in {time.time() - t0:.1f}s"
+                 + ("" if r.status_code == 200 else f" body={r.text[:300]!r}"))
             if r.status_code in (429, 500, 503):
                 last = r
                 time.sleep(min(60, 5 * 2 ** attempt))
