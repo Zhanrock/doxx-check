@@ -222,3 +222,29 @@ def test_audit_eval_runs(tmp_path, monkeypatch):
     run_audit_eval.main()
     row = json.loads((tmp_path / "o" / "audit_results.json").read_text())["rows"][0]
     assert row["together_correct"] == "street" and row["after_fix_claimed"] == "city" and row["posts_edited"] == 1
+
+
+def test_timeout_returns_readable_json(monkeypatch):
+    import httpx
+    import app as appmod
+    from doxxcheck import gemini as gm
+
+    def boom(*a, **k):
+        raise httpx.ReadTimeout("slow")
+    monkeypatch.setattr(gm.httpx, "post", boom)
+    monkeypatch.setattr(appmod, "gemini", gm.Gemini(api_key="k", cache_dir="", timeout=5))
+    c = TestClient(appmod.app, raise_server_exceptions=False)
+    ok, buf = cv2.imencode(".jpg", make_img())
+    r = c.post("/api/scan", files={"file": ("a.jpg", buf.tobytes(), "image/jpeg")})
+    assert r.status_code == 502 and "longer than 5s" in r.json()["error"]
+
+
+def test_unexpected_error_is_json(monkeypatch):
+    import app as appmod
+    def bad(*a, **k):
+        raise ValueError("kaboom")
+    monkeypatch.setattr(appmod.pipeline, "scan", bad)
+    c = TestClient(appmod.app, raise_server_exceptions=False)
+    ok, buf = cv2.imencode(".jpg", make_img())
+    r = c.post("/api/scan", files={"file": ("a.jpg", buf.tobytes(), "image/jpeg")})
+    assert r.status_code == 500 and "kaboom" in r.json()["error"]

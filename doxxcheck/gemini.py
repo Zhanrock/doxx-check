@@ -22,12 +22,14 @@ class GeminiError(RuntimeError):
 
 class Gemini:
     def __init__(self, api_key: str | None = None, model: str | None = None,
-                 cache_dir: str | None = None, timeout: float = 90.0):
+                 cache_dir: str | None = None, timeout: float | None = None):
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         self.model = model or os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
         cache = cache_dir if cache_dir is not None else os.environ.get("DOXX_CACHE_DIR", ".cache")
         self.cache = Path(cache) if cache else None
-        self.timeout = timeout
+        self.timeout = timeout or float(os.environ.get("GEMINI_TIMEOUT", "240"))
+        # optional: "low" makes thinking models answer much faster; unset = model default
+        self.thinking = os.environ.get("GEMINI_THINKING_LEVEL", "").strip()
         # seconds between real API calls; the eval sets this to stay under free-tier rate limits
         self.min_interval = float(os.environ.get("GEMINI_MIN_INTERVAL", "0"))
         self._last = 0.0
@@ -67,6 +69,8 @@ class Gemini:
                 "temperature": temperature,
             },
         }
+        if self.thinking:
+            body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": self.thinking}
         last = None
         for attempt in range(5):  # free tier returns 429/503 under load
             wait = self.min_interval - (time.time() - self._last)
@@ -74,8 +78,16 @@ class Gemini:
                 time.sleep(wait)
             self._last = time.time()
             self.calls += 1
-            r = httpx.post(API.format(model=self.model), json=body, timeout=self.timeout,
-                           headers={"x-goog-api-key": self.api_key})
+            t0 = time.time()
+            try:
+                r = httpx.post(API.format(model=self.model), json=body, timeout=self.timeout,
+                               headers={"x-goog-api-key": self.api_key})
+            except httpx.TimeoutException:
+                raise GeminiError(f"Gemini took longer than {self.timeout:.0f}s. Try GEMINI_THINKING_LEVEL=low in .env, "
+                                  "or a faster model in GEMINI_MODEL.")
+            except httpx.HTTPError as e:
+                raise GeminiError(f"Could not reach Gemini: {e.__class__.__name__}: {e}")
+            print(f"[gemini] {self.model} {len(images)} image(s) -> HTTP {r.status_code} in {time.time() - t0:.1f}s", flush=True)
             if r.status_code in (429, 500, 503):
                 last = r
                 time.sleep(min(60, 5 * 2 ** attempt))

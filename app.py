@@ -47,6 +47,13 @@ def _data_url(bgr) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(encode_clean(bgr, quality=88)).decode()
 
 
+@app.exception_handler(Exception)
+async def _any_err(_, exc: Exception):
+    import traceback
+    traceback.print_exc()  # full detail in the terminal
+    return JSONResponse({"error": f"{exc.__class__.__name__}: {exc}"}, status_code=500)
+
+
 @app.exception_handler(GeminiError)
 async def _gem_err(_, exc: GeminiError):
     return JSONResponse({"error": str(exc)}, status_code=502)

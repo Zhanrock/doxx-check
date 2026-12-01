@@ -28,7 +28,9 @@ function loadImg(src) {
 async function postJSON(url, body) {
   const r = await fetch(url, body instanceof FormData ? { method: "POST", body }
     : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const out = await r.json().catch(() => ({}));
+  const text = await r.text();
+  let out = {};
+  try { out = JSON.parse(text); } catch { if (!r.ok) throw new Error(`HTTP ${r.status}: ${text.slice(0, 200)}`); }
   if (!r.ok) throw new Error(out.error || out.detail || r.statusText);
   return out;
 }

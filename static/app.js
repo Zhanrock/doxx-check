@@ -69,9 +69,7 @@ async function doScan(file) {
   status("Looking for leaks and running the attacker on your original photo…");
   const fd = new FormData(); fd.append("file", file);
   try {
-    const r = await fetch("/api/scan", { method: "POST", body: fd });
-    const body = await r.json();
-    if (!r.ok) throw new Error(body.error || body.detail || r.statusText);
+    const body = await postJSON("/api/scan", fd);
     state.scan = body;
     // default: redact everything except landmarks (usually the point of the photo)
     state.on = new Set(body.leaks.filter((l) => l.box && l.category !== "landmark").map((l) => l.id));
@@ -90,10 +88,7 @@ async function doRedact() {
   $("go").disabled = true;
   status("Redacting, then attacking the result. Anything the attacker can still use gets hidden harder…");
   try {
-    const r = await fetch("/api/redact", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scan_id: state.scan.scan_id, leak_ids: [...state.on] }) });
-    const body = await r.json();
-    if (!r.ok) throw new Error(body.error || body.detail || r.statusText);
+    const body = await postJSON("/api/redact", { scan_id: state.scan.scan_id, leak_ids: [...state.on] });
     status(); showResult(body);
   } catch (e) { status("Redaction failed: " + e.message, true); }
   $("go").disabled = false;
