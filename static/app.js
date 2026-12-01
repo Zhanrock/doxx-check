@@ -107,7 +107,7 @@ function showResult(res) {
   } else if (res.verified) {
     v.className = "verdict ok";
     v.innerHTML = `Verified: the attacker went from ${before.clues.length} clue${before.clues.length === 1 ? "" : "s"} to ${after.clues.length - res.accepted.length}.
-      <span class="sub">Before: ${esc(GRAN_LABEL[before.granularity])}. After: ${esc(GRAN_LABEL[after.granularity])}${res.accepted.length ? ` (${res.accepted.length} clue${res.accepted.length === 1 ? "" : "s"} you kept or that cover the whole scene)` : ""}.${pctNote} All file metadata removed.</span>`;
+      <span class="sub">A stranger can no longer narrow it to your street or building. Before: ${esc(GRAN_LABEL[before.granularity])}. After: ${esc(GRAN_LABEL[after.granularity])}${res.accepted.length ? ` (${res.accepted.length} clue${res.accepted.length === 1 ? "" : "s"} you kept or that cover the whole scene)` : ""}.${pctNote} All file metadata removed.</span>`;
   } else {
     v.className = "verdict warn";
     v.innerHTML = `Not fully safe: the attacker can still use ${res.residual.length} clue${res.residual.length === 1 ? "" : "s"}.

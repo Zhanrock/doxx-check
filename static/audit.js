@@ -48,10 +48,11 @@ async function cardCanvas(src, clues, cls) {
 function verdictHtml(gran, gps, after) {
   const lvl = granLevel(gran);
   const what = GRAN_LABEL[gran] || gran;
-  if (lvl <= 2 && !gps) {
-    return [`ok`, after ? `Fixed: a stranger can now only work out your ${what.toLowerCase()}.`
-      : `Good news: from these posts a stranger only gets to "${what}".`,
-      after ? "The attacker ran again on the fixed posts and lost the trail." : "Nothing here narrows down where you live."];
+  if (lvl <= 3 && !gps) {
+    return [`ok`, after ? `Fixed: a stranger can no longer find your block, only "${what}".`
+      : `Good news: from these posts a stranger only gets to "${what}", not your block.`,
+      after ? "The attacker ran again on the fixed posts and lost your block. Your general area may still be visible."
+            : "Your general area may be visible, but nothing here points to your building."];
   }
   const gpsNote = gps ? ` ${plural(gps, "photo")} also store${gps === 1 ? "s" : ""} GPS in the file, which gives the exact spot by itself.` : "";
   return [`bad`, `From these posts, a stranger can narrow down where you live to: ${what}.`,
@@ -106,7 +107,7 @@ async function showFix() {
   $("a-verdict").className = "verdict " + (cls === "ok" ? "ok" : "warn");
   $("a-verdict").innerHTML = cls === "ok"
     ? `${esc(head)}<span class="sub">Before: ${esc(before)}. After: ${esc(GRAN_LABEL[f.after.granularity])}. ${plural(f.photos.filter((p) => p.changed).length, "post")} edited; GPS and other metadata removed from all of them.</span>`
-    : `Still too specific: ${esc(GRAN_LABEL[f.after.granularity])}.<span class="sub">The attacker still found its way after ${plural(f.rounds.length, "round")}. Consider deleting the keystone posts below instead of editing them.</span>`;
+    : `Still points to your street or building: ${esc(GRAN_LABEL[f.after.granularity])}.<span class="sub">The attacker still found its way after ${plural(f.rounds.length, "round")}. Consider deleting the keystone posts below instead of editing them.</span>`;
 
   $("a-rounds-card").hidden = false;
   $("a-rounds").innerHTML = f.rounds.map((r) =>

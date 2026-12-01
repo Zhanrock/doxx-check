@@ -18,7 +18,7 @@ function status(msg, err = false) {
 
 function granBar(g) {
   const lvl = granLevel(g);
-  return `<div class="gran${lvl <= 2 ? " safe" : ""}">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= lvl ? "on" : ""}"></span>`).join("")}</div>`;
+  return `<div class="gran${lvl <= 3 ? " safe" : ""}">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= lvl ? "on" : ""}"></span>`).join("")}</div>`;
 }
 
 function loadImg(src) {

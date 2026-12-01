@@ -19,7 +19,7 @@ from .imageio import shrink_for_model
 from .regions import Leak, covers, from_box_2d, is_scene, pad
 
 GRAN_RANK = {g: 5 - i for i, g in enumerate(prompts.GRANULARITY)}  # exact_address=5 ... none=0
-SAFE_RANK = GRAN_RANK["city"]  # knowing your city is fine; knowing your district is not
+SAFE_RANK = GRAN_RANK["neighbourhood"]  # the bar: a stranger can't find your block, only your estate (decision 2026-12-01)
 
 
 def rank(g: str) -> int:
@@ -55,7 +55,8 @@ def audit(g: Gemini, bgrs: List[np.ndarray]) -> Dict:
     final = None
     for k in checkpoints(len(bgrs)):
         res = run_cross(g, bgrs[:k])
-        steps.append({"k": k, "granularity": res["granularity"], "confidence": res["confidence"]})
+        steps.append({"k": k, "granularity": res["granularity"], "confidence": res["confidence"],
+                      "guess": res["guess"]})  # guess is stripped by the app; the eval judges it
         final = res
     return {"checkpoints": steps, "final": final}
 

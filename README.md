@@ -19,7 +19,7 @@ People with an audience they don't know: creators, streamers, anyone whose posts
 ## What it does
 
 1. **Audit my posts.** Upload 2–20 recent posts. A cross-post attacker reads them all at once, in posting order, trying to work out where you live. You see how specific its guess gets as the posts add up ("after 3 posts: city … after 12: street") and which posts are **keystones**, the ones without which the guess falls apart.
-2. **Fix and re-attack.** Doxx-check pixelates the clues in the keystone posts, then attacks the whole set again. It repeats until the attacker can't get past your city, then gives you clean copies with all metadata (GPS, device, time) removed.
+2. **Fix and re-attack.** Doxx-check pixelates the clues in the keystone posts, then attacks the whole set again. It repeats until the attacker can no longer find your street or building, only your general area (in Singapore, an estate of tens of thousands of homes), then gives you clean copies with all metadata (GPS, device, time) removed.
 3. **Check one photo.** The same idea on a single image, with a detector, an attacker and a local face model, plus an attack-verify loop that pixelates harder wherever the attacker can still read something.
 
 ## Designed not to help stalkers
@@ -41,7 +41,7 @@ posts 1..N ─> cross-post attacker (one multi-image call) ─> per-post clues +
         attack the whole set again ──> still finds you? escalate / next keystone ──┐
                 ▲                                                                   │
                 └───────────────────────────────────────────────────────────────────┘
-                          no more specific than your city? → verified, download clean copies
+                          no more specific than your estate? → verified, download clean copies
 ```
 
 Pixelation block size scales with each region, because a fixed block size protects a small clue and leaks a large one: 6 → 4 → 3 cells across, then solid fill.
@@ -75,7 +75,8 @@ See [`eval/README.md`](eval/README.md) for how to build the test sets.
 - It checks against an **AI attacker**, not every human. A skilled GeoGuessr player with unlimited time can read road markings, plants and sun angle. Doxx-check raises the cost of the cheap, fast, automated attack, which is the one that scales.
 - The attacker and the fixer use the same model family, so they can share blind spots. A stronger or different attacker model would make verification stronger.
 - Model boxes can be loose, and small clues (a reflection in glasses) are sometimes missed.
-- The verdict uses how specific the attacker *says* it is. The eval checks whether it is actually right.
+- "Verified" means the attacker can't find your street or building. Your estate or neighbourhood may still be visible; hiding that usually means deleting posts, and the app says so.
+- The verdict uses how specific the attacker *says* it is. The eval checks whether it is actually right: in testing, the attacker often claimed an exact address when it was only right about the neighbourhood.
 - Photos are sent to the Gemini API for analysis. An on-device version is future work.
 
 ## Built with

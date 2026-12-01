@@ -128,7 +128,7 @@ async def audit_posts(files: List[UploadFile] = File(...)):
     AUDITS[aid] = {"bgrs": bgrs, "final": res["final"], "t": time.time()}
     for p, fp in zip(photos, res["final"]["photos"]):
         p.update(importance=fp["importance"], clues=fp["clues"])
-    return {"audit_id": aid, "checkpoints": res["checkpoints"], "photos": photos,
+    return {"audit_id": aid, "checkpoints": [_hide(c) for c in res["checkpoints"]], "photos": photos,
             "final": _hide({k: res["final"][k] for k in ("granularity", "confidence", "guess")}),
             "gps_count": sum(p["gps"] for p in photos)}
 

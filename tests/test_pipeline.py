@@ -427,3 +427,16 @@ def test_audit_eval_survives_a_failed_persona(tmp_path, monkeypatch):
     assert rows[0]["persona"] == "a-bad" and "error" in rows[0]
     assert rows[1]["persona"] == "b-good" and "together_correct" in rows[1]
     assert "failed" in (tmp_path / "o" / "audit_results.md").read_text()
+
+
+
+def test_neighbourhood_is_the_bar(monkeypatch):
+    from doxxcheck import audit
+    assert audit.rank("neighbourhood") <= audit.SAFE_RANK < audit.rank("street")
+    import app as appmod
+    g = FakeGemini()
+    monkeypatch.setattr(appmod, "gemini", g)
+    c = TestClient(appmod.app)
+    ok, buf = cv2.imencode(".jpg", make_img())
+    r = c.post("/api/audit", files=[("files", (f"{i}.jpg", buf.tobytes(), "image/jpeg")) for i in range(3)])
+    assert "SECRET-GUESS" not in r.text and all("guess" not in cp for cp in r.json()["checkpoints"])

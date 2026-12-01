@@ -14,7 +14,7 @@ from .imageio import shrink_for_model
 from .regions import Leak, coverage, covers, dedupe, from_box_2d, iou, is_scene, pad
 
 SPEC_TO_SEV = {"high": "high", "medium": "medium", "low": "low"}
-SAFE_GRANULARITY = {"none", "country"}
+SAFE_GRANULARITY = {"none", "country", "city", "neighbourhood"}  # same bar as the audit
 
 
 def run_detector(g: Gemini, bgr: np.ndarray) -> List[Leak]:
