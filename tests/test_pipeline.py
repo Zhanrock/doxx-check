@@ -248,3 +248,23 @@ def test_unexpected_error_is_json(monkeypatch):
     ok, buf = cv2.imencode(".jpg", make_img())
     r = c.post("/api/scan", files={"file": ("a.jpg", buf.tobytes(), "image/jpeg")})
     assert r.status_code == 500 and "kaboom" in r.json()["error"]
+
+
+def test_busy_model_is_skipped_for_a_while(monkeypatch):
+    import httpx
+    from doxxcheck import gemini as gm
+    monkeypatch.setattr(gm.time, "sleep", lambda s: None)
+    seen = []
+    def fake(url, json=None, timeout=None, headers=None):
+        m = url.split("/models/")[1].split(":")[0]
+        seen.append(m)
+        if m == "big":
+            return httpx.Response(503, text="overloaded")
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": '{"ok": 1}'}]}}]})
+    monkeypatch.setattr(gm.httpx, "post", fake)
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "small")
+    g = gm.Gemini(api_key="k", model="big", cache_dir="")
+    assert g.ask("a", b"x", "image/jpeg", {}) == {"ok": 1} and g.last_model == "small"
+    seen.clear()
+    g.ask("b", b"y", "image/jpeg", {})
+    assert seen == ["small"]  # "big" is cooling down, not retried

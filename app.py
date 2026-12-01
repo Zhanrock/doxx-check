@@ -154,7 +154,10 @@ def audit_fix(req: FixReq):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "model": gemini.model, "fallbacks": gemini.models[1:], "key_set": bool(gemini.api_key)}
+    import time as _t
+    busy = {m: round(t - _t.time()) for m, t in gemini._busy_until.items() if t > _t.time()}
+    return {"ok": True, "model": gemini.model, "fallbacks": gemini.models[1:], "key_set": bool(gemini.api_key),
+            "last_model_used": gemini.last_model, "skipping_for_seconds": busy}
 
 
 @app.get("/api/models")

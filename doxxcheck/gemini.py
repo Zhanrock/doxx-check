@@ -40,7 +40,8 @@ class Gemini:
                  cache_dir: str | None = None, timeout: float | None = None):
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         self.model = model or os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
-        fallbacks = os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.8-flash,gemini-3.5-flash-lite")
+        fallbacks = os.environ.get("GEMINI_FALLBACK_MODELS",
+                                   "gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.5-flash-lite")
         self.models = [self.model] + [m.strip() for m in fallbacks.split(",") if m.strip() and m.strip() != self.model]
         cache = cache_dir if cache_dir is not None else os.environ.get("DOXX_CACHE_DIR", ".cache")
         self.cache = Path(cache) if cache else None
@@ -51,6 +52,9 @@ class Gemini:
         self.min_interval = float(os.environ.get("GEMINI_MIN_INTERVAL", "0"))
         self._last = 0.0
         self.calls = 0
+        self.last_model = None
+        self._busy_until: dict = {}  # model -> time it may be tried again after a 503/429/timeout
+        self.cooldown = float(os.environ.get("GEMINI_COOLDOWN", "300"))
 
     def ask(self, prompt: str, image, mime: str, schema: dict, temperature: float = 0.2) -> dict:
         """`image` is one image (bytes), a list of images (labelled "Photo 1", "Photo 2", ...), or None."""
@@ -79,7 +83,9 @@ class Gemini:
             parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(im).decode()}})
         parts.append({"text": prompt})
         errors = []
-        for model in self.models:  # overloaded or missing model -> try the next one
+        now = time.time()
+        ready = [m for m in self.models if self._busy_until.get(m, 0) <= now] or self.models[-1:]
+        for model in ready:  # overloaded or missing model -> try the next one
             body = {"contents": [{"parts": parts}],
                     "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema,
                                          "temperature": temperature}}
@@ -99,15 +105,21 @@ class Gemini:
                 break
             if r is None:
                 errors.append(f"{model}: timed out after {self.timeout:.0f}s")
+                self._busy_until[model] = time.time() + self.cooldown
                 continue
             if r.status_code == 200:
                 try:
                     out_parts = r.json()["candidates"][0]["content"]["parts"]
                     text = next(p["text"] for p in out_parts if "text" in p and not p.get("thought"))
+                    self.last_model = model
                     return json.loads(text)
                 except (KeyError, IndexError, StopIteration, json.JSONDecodeError) as e:
                     raise GeminiError(f"Unexpected Gemini response from {model}: {r.text[:300]}") from e
             errors.append(f"{model}: HTTP {r.status_code}")
+            if r.status_code in (429, 500, 503):
+                self._busy_until[model] = time.time() + self.cooldown  # skip it for a while
+            elif r.status_code == 404:
+                self._busy_until[model] = float("inf")
             if r.status_code not in (404, 429, 500, 503):
                 raise GeminiError(f"Gemini HTTP {r.status_code} from {model}: {r.text[:300]}")
         raise GeminiError("All models busy or unavailable (" + "; ".join(errors) + "). Wait a minute and try again, "

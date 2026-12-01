@@ -40,9 +40,9 @@ function renderList() {
   ul.innerHTML = "";
   state.scan.leaks.forEach((lk, i) => {
     const li = document.createElement("li");
-    const on = state.on.has(lk.id);
-    li.className = on ? "" : "off";
     const locked = lk.source === "exif";
+    const on = locked || state.on.has(lk.id);
+    li.className = on ? "" : "off";
     li.innerHTML = `<input type="checkbox" ${on ? "checked" : ""} ${locked ? "disabled" : ""}>
       <div class="t"><b class="sev-${esc(lk.severity)}">${lk.box ? i + 1 : "•"}</b>${esc(lk.label)}
       <span class="chip">${esc(SOURCE[lk.source] || lk.source)}</span>
