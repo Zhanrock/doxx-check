@@ -310,3 +310,46 @@ def test_whole_scene_is_flagged_not_destroyed():
     # the audit suggests deleting a keystone whose giveaway is the whole scene
     fx = audit.fix(g, [img, img], audit.run_cross(g, [img, img]))
     assert fx["delete_suggested"] == [0] and not fx["leaks"][0]
+
+
+def test_fetch_persona_build_and_candidates(tmp_path, monkeypatch):
+    import json, sys
+    sys.path.insert(0, "scripts")
+    import fetch_persona as fp
+    ok, buf = cv2.imencode(".jpg", make_img())
+
+    def page(title, n):
+        return {"title": title, "imageinfo": [{
+            "thumburl": f"https://upload.example/{n}.jpg", "descriptionurl": f"https://commons.example/{n}",
+            "extmetadata": {"ImageDescription": {"value": "<b>HDB block</b>"}, "Artist": {"value": "<a>Someone</a>"},
+                            "LicenseShortName": {"value": "CC BY-SA 4.0"}, "LicenseUrl": {"value": "https://cc/4.0"},
+                            "GPSLatitude": {"value": "1.33"}, "GPSLongitude": {"value": "103.85"}}}]}
+
+    class FakeClient:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def get(self, url, params=None, **k):
+            if "upload.example" in url:
+                return httpx.Response(200, content=buf.tobytes())
+            if params.get("titles"):
+                ts = params["titles"].split("|")
+            else:
+                ts = ["File:Toa Payoh 14-05-2024(2).jpg", "File:Toa Payoh 14-05-2024(11).jpg", "File:Other.jpg"]
+            return httpx.Response(200, json={"query": {"pages": {str(i): page(t, i) for i, t in enumerate(ts)}}},
+                                  request=httpx.Request("GET", url))
+
+    import httpx
+    monkeypatch.setattr(fp.httpx, "Client", FakeClient)
+    monkeypatch.setattr(fp, "ROOT", tmp_path)
+    fp.candidates("Category:Toa Payoh", "14-05-2024")
+    cdir = tmp_path / "eval/personas/_candidates/toa-payoh-14-05-2024"
+    meta = json.loads((cdir / "metadata.json").read_text())
+    assert [m["title"] for m in meta] == ["File:Toa Payoh 14-05-2024(2).jpg", "File:Toa Payoh 14-05-2024(11).jpg"]
+    assert meta[0]["author"] == "Someone" and meta[0]["gps"] == ["1.33", "103.85"]
+    man = tmp_path / "m.json"
+    man.write_text(json.dumps({"name": "tp", "home": "Lorong 8 Toa Payoh",
+                               "files": ["File:Toa Payoh 14-05-2024(11).jpg", "File:Toa Payoh 14-05-2024(2).jpg"]}))
+    fp.build(str(man))
+    out = tmp_path / "eval/personas/tp"
+    assert json.loads((out / "truth.json").read_text())["order"] == ["01.jpg", "02.jpg"]
+    assert "CC BY-SA 4.0" in (out / "ATTRIBUTION.md").read_text() and (out / "02.jpg").exists()

@@ -2,7 +2,21 @@
 
 There are two evals. The **profile audit** eval is the one that goes in the video.
 
-## 1. Profile audit: personas (main, about 2–3 hours)
+## 1. Profile audit: personas (main)
+
+### Option A: Singapore personas from Wikimedia Commons (no photo shoot)
+
+`scripts/fetch_persona.py` builds personas from freely licensed Commons photos of one HDB estate:
+
+```bash
+python scripts/fetch_persona.py candidates "Category:Toa Payoh" --match "14-05-2024"   # download candidates
+# pick 10-12 that read like one resident's feed, write eval/manifests/<name>.json
+python scripts/fetch_persona.py build eval/manifests/toa-payoh.json                 # build the persona
+```
+
+`build` writes `truth.json` and an `ATTRIBUTION.md` crediting each photographer, which the CC licences require if the photos appear in the demo. These are street photos, not "at home" shots, so they test cross-post narrowing and keystones, not the window-view case. Well-known photos may also be in the model's training data.
+
+### Option B: shoot your own (about 2–3 hours)
 
 A persona is a fake person's feed: 10–15 photos that a real person might post over a few weeks, all built around one **fake home base**. The eval checks whether the attacker's guess about that home is actually correct, for the best single post on its own, for all posts together, and after Doxx-check's fix.
 
