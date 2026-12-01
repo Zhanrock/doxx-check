@@ -20,7 +20,7 @@ function pickPosts(fileList) {
 
 async function runAudit() {
   $("a-run").disabled = true;
-  status(`Attacking ${A.files.length} posts together, the way a patient stalker would. This takes up to a minute…`);
+  status(`Attacking ${A.files.length} posts together, the way a patient stalker would. On the free tier this can take a few minutes…`);
   const fd = new FormData();
   A.files.forEach((f) => fd.append("files", f));
   try {
@@ -55,7 +55,7 @@ function verdictHtml(gran, gps, after) {
   }
   const gpsNote = gps ? ` ${plural(gps, "photo")} also store${gps === 1 ? "s" : ""} GPS in the file, which gives the exact spot by itself.` : "";
   return [`bad`, `From these posts, a stranger can narrow down where you live to: ${what}.`,
-    `It took the attacker one minute and no special skills.${gpsNote}`];
+    `No special skills needed: just a free AI model and these posts.${gpsNote}`];
 }
 
 async function showAudit() {

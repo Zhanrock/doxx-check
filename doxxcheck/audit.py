@@ -60,7 +60,7 @@ def audit(g: Gemini, bgrs: List[np.ndarray]) -> Dict:
     return {"checkpoints": steps, "final": final}
 
 
-def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 2) -> Dict:
+def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> Dict:
     """Redact keystone clues (falling back to supporting ones), re-attack, repeat."""
     leaks: Dict[int, List[Leak]] = {i: [] for i in range(len(bgrs))}
     cur, rounds, images = final, [], list(bgrs)
