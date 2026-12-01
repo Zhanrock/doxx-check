@@ -353,3 +353,23 @@ def test_fetch_persona_build_and_candidates(tmp_path, monkeypatch):
     out = tmp_path / "eval/personas/tp"
     assert json.loads((out / "truth.json").read_text())["order"] == ["01.jpg", "02.jpg"]
     assert "CC BY-SA 4.0" in (out / "ATTRIBUTION.md").read_text() and (out / "02.jpg").exists()
+
+
+def test_cache_does_not_pass_off_fallback_answers(monkeypatch, tmp_path):
+    import httpx
+    from doxxcheck import gemini as gm
+    monkeypatch.setattr(gm.time, "sleep", lambda s: None)
+    busy = {"big": True}
+    def fake(url, json=None, timeout=None, headers=None):
+        m = url.split("/models/")[1].split(":")[0]
+        if m == "big" and busy["big"]:
+            return httpx.Response(503, text="overloaded")
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": '{"by": "%s"}' % m}]}}]})
+    monkeypatch.setattr(gm.httpx, "post", fake)
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "small")
+    g = gm.Gemini(api_key="k", model="big", cache_dir=str(tmp_path))
+    assert g.ask("p", b"x", "image/jpeg", {}) == {"by": "small"}
+    busy["big"] = False
+    g2 = gm.Gemini(api_key="k", model="big", cache_dir=str(tmp_path))
+    assert g2.ask("p", b"x", "image/jpeg", {}) == {"by": "big"}  # re-asked the main model, not the cached fallback
+    assert g2.ask("p", b"x", "image/jpeg", {}) == {"by": "big"} and g2.models_used == {"big": 1, "big (cached)": 1}

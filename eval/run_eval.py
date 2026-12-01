@@ -135,7 +135,8 @@ def main():
                "|---|---|---|---|"]
         for m, v in red.items():
             md.append(f"| {m} | {v['photos_leaking']}/{n_red} | {v['leaked_clues']} | {v['gran'] / n_red:.2f} |")
-    md += ["", f"API calls made this run: {g.calls} (cached calls are free and not counted)."]
+    md += ["", f"API calls made this run: {g.calls} (cached calls are free and not counted).",
+           "Answers by model: " + ", ".join(f"{m}: {n}" for m, n in sorted(g.models_used.items(), key=lambda x: -x[1]))]
     (out / "results.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
 

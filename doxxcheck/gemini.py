@@ -53,6 +53,9 @@ class Gemini:
         self._last = 0.0
         self.calls = 0
         self.last_model = None
+        self.models_used: dict = {}
+        # DOXX_CACHE_ANY_MODEL=1 reuses cached answers from fallback models too (fast demo replays)
+        self.cache_any_model = os.environ.get("DOXX_CACHE_ANY_MODEL", "") == "1"
         self._busy_until: dict = {}  # model -> time it may be tried again after a 503/429/timeout
         self.cooldown = float(os.environ.get("GEMINI_COOLDOWN", "300"))
 
@@ -66,12 +69,21 @@ class Gemini:
         if self.cache:
             hit = self.cache / f"{key}.json"
             if hit.exists():
-                return json.loads(hit.read_text())
+                entry = json.loads(hit.read_text())
+                # entries record which model answered; a fallback's answer is reused only if allowed,
+                # so a weak model's result never silently stands in for the main model's
+                if "answered_by" in entry and (entry["answered_by"] == self.model or self.cache_any_model):
+                    self._count(entry["answered_by"] + " (cached)")
+                    return entry["out"]
         out = self._call(prompt, images, mime, schema, temperature)
+        self._count(self.last_model)
         if self.cache:
             self.cache.mkdir(parents=True, exist_ok=True)
-            (self.cache / f"{key}.json").write_text(json.dumps(out))
+            (self.cache / f"{key}.json").write_text(json.dumps({"answered_by": self.last_model, "out": out}))
         return out
+
+    def _count(self, model) -> None:
+        self.models_used[model] = self.models_used.get(model, 0) + 1
 
     def _call(self, prompt, images, mime, schema, temperature) -> dict:
         if not self.api_key:

@@ -77,7 +77,7 @@ def main():
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "audit_results.json").write_text(json.dumps({"model": g.model, "rows": rows}, indent=2))
+    (out / "audit_results.json").write_text(json.dumps({"model": g.model, "models_used": g.models_used, "rows": rows}, indent=2))
     md = [f"# Profile audit eval · {len(rows)} personas · {g.model}", "",
           "Most specific level at which the attacker's home guess was CORRECT (judged against the true address).", "",
           "| Persona | Posts | Best single post | All posts together | After Doxx-check fix | Posts edited |",
@@ -85,7 +85,9 @@ def main():
     for r in rows:
         md.append(f"| {r['persona']} | {r['posts']} | {LABEL[r['best_single_correct']] if not a.skip_single else '–'} | "
                   f"{LABEL[r['together_correct']]} | {LABEL[r['after_fix_correct']]} | {r['posts_edited']} |")
-    md += ["", f"API calls made this run: {g.calls} (cached calls are free and not counted)."]
+    md += ["", f"API calls made this run: {g.calls} (cached calls are free and not counted).",
+           "Answers by model: " + ", ".join(f"{m}: {n}" for m, n in sorted(g.models_used.items(), key=lambda x: -x[1])),
+           "If most answers came from a fallback model, rerun later for the main model's numbers."]
     (out / "audit_results.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
 
