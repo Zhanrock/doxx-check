@@ -64,8 +64,9 @@ def main():
     a = ap.parse_args()
 
     load_env(Path(__file__).resolve().parent.parent / ".env")
-    os.environ.setdefault("GEMINI_MIN_INTERVAL", "6.5")  # ~9 requests/min on the free tier
     g = Gemini()
+    g.min_interval = float(os.environ.get("GEMINI_MIN_INTERVAL", "6.5"))  # ~9 requests/min, this run only
+    g.retry_cycles = max(1, int(os.environ.get("GEMINI_RETRY_CYCLES", "4")))
     labels = json.loads(Path(a.labels).read_text())
     humans = {Path(p).stem: json.loads(Path(p).read_text()) for p in a.humans}
     names = sorted(labels)[: a.limit or None]

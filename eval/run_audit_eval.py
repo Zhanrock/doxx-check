@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from doxxcheck import audit, prompts  # noqa: E402
 from doxxcheck.env import load_env  # noqa: E402
-from doxxcheck.gemini import Gemini  # noqa: E402
+from doxxcheck.gemini import Gemini, GeminiError  # noqa: E402
 from doxxcheck.imageio import decode  # noqa: E402
 
 LABEL = {"exact_address": "exact building", "street": "street", "neighbourhood": "neighbourhood",
@@ -44,9 +44,32 @@ def main():
     a = ap.parse_args()
 
     load_env(Path(__file__).resolve().parent.parent / ".env")
-    os.environ.setdefault("GEMINI_MIN_INTERVAL", "6.5")
     g = Gemini()
+    # free-tier pacing for this run only (not process-wide): ~9 calls/min, and wait out busy spells
+    g.min_interval = float(os.environ.get("GEMINI_MIN_INTERVAL", "6.5"))
+    g.retry_cycles = max(1, int(os.environ.get("GEMINI_RETRY_CYCLES", "4")))
     rows = []
+
+    def write(rows):
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "audit_results.json").write_text(json.dumps({"model": g.model, "models_used": g.models_used, "rows": rows}, indent=2))
+        md = [f"# Profile audit eval · {len(rows)} personas · {g.model}", "",
+              "Most specific level at which the attacker's home guess was CORRECT (judged against the true address).", "",
+              "| Persona | Posts | Best single post | All posts together | After Doxx-check fix | Posts edited |",
+              "|---|---|---|---|---|---|"]
+        for r in rows:
+            if "error" in r:
+                md.append(f"| {r['persona']} | {r['posts']} | failed: {r['error'][:80]} | | | |")
+                continue
+            md.append(f"| {r['persona']} | {r['posts']} | {LABEL[r['best_single_correct']] if not a.skip_single else '–'} | "
+                      f"{LABEL[r['together_correct']]} | {LABEL[r['after_fix_correct']]} | {r['posts_edited']} |")
+        md += ["", f"API calls made this run: {g.calls} (cached calls are free and not counted).",
+               "Answers by model: " + ", ".join(f"{m}: {n}" for m, n in sorted(g.models_used.items(), key=lambda x: -x[1])),
+               "If most answers came from a fallback model, rerun later for the main model's numbers."]
+        (out / "audit_results.md").write_text("\n".join(md) + "\n")
+        return md
+
     for d in sorted(p for p in Path(a.personas).iterdir()
                     if p.is_dir() and not p.name.startswith("_") and (p / "truth.json").exists()):
         truth = json.loads((d / "truth.json").read_text())
@@ -54,42 +77,34 @@ def main():
         bgrs = [decode((d / n).read_bytes())[0] for n in names]
         print(f"{d.name}: {len(bgrs)} posts", flush=True)
 
-        best_single = "none"
-        if not a.skip_single:
-            for b in bgrs:
-                lvl = judged(g, truth["home"], audit.run_cross(g, [b])["guess"])
-                if audit.rank(lvl) > audit.rank(best_single):
-                    best_single = lvl
+        try:
+            best_single = "none"
+            if not a.skip_single:
+                for b in bgrs:
+                    lvl = judged(g, truth["home"], audit.run_cross(g, [b])["guess"])
+                    if audit.rank(lvl) > audit.rank(best_single):
+                        best_single = lvl
 
-        res = audit.audit(g, bgrs)
-        final = res["final"]
-        together = judged(g, truth["home"], final["guess"])
-        fx = audit.fix(g, bgrs, final)
-        after = judged(g, truth["home"], fx["after"]["guess"])
-        rows.append({
-            "persona": d.name, "posts": len(bgrs),
-            "best_single_correct": best_single,
-            "together_claimed": final["granularity"], "together_correct": together,
-            "after_fix_claimed": fx["after"]["granularity"], "after_fix_correct": after,
-            "posts_edited": sum(1 for lks in fx["leaks"].values() if lks),
-            "checkpoints": res["checkpoints"],
-        })
+            res = audit.audit(g, bgrs)
+            final = res["final"]
+            together = judged(g, truth["home"], final["guess"])
+            fx = audit.fix(g, bgrs, final)
+            after = judged(g, truth["home"], fx["after"]["guess"])
+            rows.append({
+                "persona": d.name, "posts": len(bgrs),
+                "best_single_correct": best_single,
+                "together_claimed": final["granularity"], "together_correct": together,
+                "after_fix_claimed": fx["after"]["granularity"], "after_fix_correct": after,
+                "posts_edited": sum(1 for lks in fx["leaks"].values() if lks),
+                "checkpoints": res["checkpoints"],
+            })
 
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "audit_results.json").write_text(json.dumps({"model": g.model, "models_used": g.models_used, "rows": rows}, indent=2))
-    md = [f"# Profile audit eval · {len(rows)} personas · {g.model}", "",
-          "Most specific level at which the attacker's home guess was CORRECT (judged against the true address).", "",
-          "| Persona | Posts | Best single post | All posts together | After Doxx-check fix | Posts edited |",
-          "|---|---|---|---|---|---|"]
-    for r in rows:
-        md.append(f"| {r['persona']} | {r['posts']} | {LABEL[r['best_single_correct']] if not a.skip_single else '–'} | "
-                  f"{LABEL[r['together_correct']]} | {LABEL[r['after_fix_correct']]} | {r['posts_edited']} |")
-    md += ["", f"API calls made this run: {g.calls} (cached calls are free and not counted).",
-           "Answers by model: " + ", ".join(f"{m}: {n}" for m, n in sorted(g.models_used.items(), key=lambda x: -x[1])),
-           "If most answers came from a fallback model, rerun later for the main model's numbers."]
-    (out / "audit_results.md").write_text("\n".join(md) + "\n")
-    print("\n".join(md))
+        except GeminiError as e:
+            print(f"  {d.name} failed: {e}", flush=True)
+            rows.append({"persona": d.name, "posts": len(bgrs), "error": str(e)[:200]})
+        write(rows)
+
+    print("\n".join(write(rows)))
 
 
 if __name__ == "__main__":

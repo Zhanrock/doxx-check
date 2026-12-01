@@ -58,6 +58,9 @@ class Gemini:
         self.cache_any_model = os.environ.get("DOXX_CACHE_ANY_MODEL", "") == "1"
         self._busy_until: dict = {}  # model -> time it may be tried again after a 503/429/timeout
         self.cooldown = float(os.environ.get("GEMINI_COOLDOWN", "300"))
+        # when every model is busy: how many times to run the whole chain, and how long to wait between
+        self.retry_cycles = max(1, int(os.environ.get("GEMINI_RETRY_CYCLES", "2")))
+        self.cycle_wait = float(os.environ.get("GEMINI_CYCLE_WAIT", "60"))
 
     def ask(self, prompt: str, image, mime: str, schema: dict, temperature: float = 0.2) -> dict:
         """`image` is one image (bytes), a list of images (labelled "Photo 1", "Photo 2", ...), or None."""
@@ -86,6 +89,18 @@ class Gemini:
         self.models_used[model] = self.models_used.get(model, 0) + 1
 
     def _call(self, prompt, images, mime, schema, temperature) -> dict:
+        """Try the model chain; if every model is busy, wait and try the whole chain again."""
+        for cycle in range(self.retry_cycles):
+            try:
+                return self._call_once(prompt, images, mime, schema, temperature)
+            except GeminiError as e:
+                if not str(e).startswith("All models busy") or cycle == self.retry_cycles - 1:
+                    raise
+                _log(f"all models busy; waiting {self.cycle_wait:.0f}s before retrying the chain ({cycle + 1}/{self.retry_cycles - 1})")
+                time.sleep(self.cycle_wait)
+                self._busy_until = {m: t for m, t in self._busy_until.items() if t == float("inf")}  # keep 404s only
+
+    def _call_once(self, prompt, images, mime, schema, temperature) -> dict:
         if not self.api_key:
             raise GeminiError("GEMINI_API_KEY is not set")
         parts = []

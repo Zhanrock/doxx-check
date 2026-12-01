@@ -373,3 +373,57 @@ def test_cache_does_not_pass_off_fallback_answers(monkeypatch, tmp_path):
     g2 = gm.Gemini(api_key="k", model="big", cache_dir=str(tmp_path))
     assert g2.ask("p", b"x", "image/jpeg", {}) == {"by": "big"}  # re-asked the main model, not the cached fallback
     assert g2.ask("p", b"x", "image/jpeg", {}) == {"by": "big"} and g2.models_used == {"big": 1, "big (cached)": 1}
+
+
+def test_busy_chain_waits_then_succeeds(monkeypatch):
+    import httpx
+    from doxxcheck import gemini as gm
+    slept = []
+    monkeypatch.setattr(gm.time, "sleep", lambda s: slept.append(s))
+    state = {"n": 0}
+    def fake(url, json=None, timeout=None, headers=None):
+        state["n"] += 1
+        if state["n"] <= 2:  # both attempts of the only model busy in the first cycle
+            return httpx.Response(503, text="overloaded")
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": '{"ok": 1}'}]}}]})
+    monkeypatch.setattr(gm.httpx, "post", fake)
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "")
+    monkeypatch.setenv("GEMINI_RETRY_CYCLES", "3")
+    monkeypatch.setenv("GEMINI_CYCLE_WAIT", "60")
+    g = gm.Gemini(api_key="k", model="only", cache_dir="")
+    assert g.ask("p", b"x", "image/jpeg", {}) == {"ok": 1} and 60.0 in slept
+
+
+def test_audit_eval_survives_a_failed_persona(tmp_path, monkeypatch):
+    import json, sys
+    sys.path.insert(0, "eval")
+    import run_audit_eval
+    from doxxcheck.gemini import GeminiError
+    for name in ("a-bad", "b-good"):
+        d = tmp_path / "personas" / name; d.mkdir(parents=True)
+        for i in range(2):
+            cv2.imwrite(str(d / f"{i:02d}.jpg"), make_img())
+        (d / "truth.json").write_text(json.dumps({"home": "Blk 123"}))
+    (tmp_path / "personas" / "_candidates").mkdir()
+
+    class Flaky(FakeGemini):
+        def ask(self, prompt, image, mime, schema, temperature=0.2):
+            if self.fail_next:
+                self.fail_next = False  # fail exactly once: the first persona's first call
+                raise GeminiError("All models busy or unavailable (x)")
+            return super().ask(prompt, image, mime, schema, temperature)
+    g = Flaky(); g.fail_next = True
+    orig = run_audit_eval.audit.audit
+    def audit_hook(gg, bgrs):
+        out = orig(gg, bgrs); return out
+    monkeypatch.setattr(run_audit_eval, "Gemini", lambda: g)
+    real_judged = run_audit_eval.judged
+    def judged(gg, truth, guess):
+        gg.fail_next = False  # only the first persona's first call fails
+        return real_judged(gg, truth, guess)
+    monkeypatch.setattr(sys, "argv", ["x", "--personas", str(tmp_path / "personas"), "--out", str(tmp_path / "o"), "--skip-single"])
+    run_audit_eval.main()
+    rows = json.loads((tmp_path / "o" / "audit_results.json").read_text())["rows"]
+    assert rows[0]["persona"] == "a-bad" and "error" in rows[0]
+    assert rows[1]["persona"] == "b-good" and "together_correct" in rows[1]
+    assert "failed" in (tmp_path / "o" / "audit_results.md").read_text()
