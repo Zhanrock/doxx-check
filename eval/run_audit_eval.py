@@ -47,7 +47,8 @@ def main():
     os.environ.setdefault("GEMINI_MIN_INTERVAL", "6.5")
     g = Gemini()
     rows = []
-    for d in sorted(p for p in Path(a.personas).iterdir() if p.is_dir()):
+    for d in sorted(p for p in Path(a.personas).iterdir()
+                    if p.is_dir() and not p.name.startswith("_") and (p / "truth.json").exists()):
         truth = json.loads((d / "truth.json").read_text())
         names = truth.get("order") or sorted(f.name for f in d.iterdir() if f.suffix.lower() in EXTS)
         bgrs = [decode((d / n).read_bytes())[0] for n in names]
