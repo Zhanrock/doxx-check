@@ -154,7 +154,12 @@ def audit_fix(req: FixReq):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "model": gemini.model, "key_set": bool(gemini.api_key)}
+    return {"ok": True, "model": gemini.model, "fallbacks": gemini.models[1:], "key_set": bool(gemini.api_key)}
+
+
+@app.get("/api/models")
+def models():
+    return {"models": gemini.list_models()}
 
 
 @app.get("/")
