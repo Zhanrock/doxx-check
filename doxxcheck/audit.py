@@ -16,7 +16,7 @@ import numpy as np
 from . import prompts, redact
 from .gemini import Gemini
 from .imageio import shrink_for_model
-from .regions import Leak, covers, from_box_2d, pad
+from .regions import Leak, covers, from_box_2d, is_scene, pad
 
 GRAN_RANK = {g: 5 - i for i, g in enumerate(prompts.GRANULARITY)}  # exact_address=5 ... none=0
 SAFE_RANK = GRAN_RANK["city"]  # knowing your city is fine; knowing your district is not
@@ -64,6 +64,7 @@ def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> 
     """Redact keystone clues (falling back to supporting ones), re-attack, repeat."""
     leaks: Dict[int, List[Leak]] = {i: [] for i in range(len(bgrs))}
     cur, rounds, images = final, [], list(bgrs)
+    delete: set = set()
     for r in range(max_rounds):
         if rank(cur["granularity"]) <= SAFE_RANK:
             break
@@ -74,6 +75,9 @@ def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> 
         for i in targets:
             h, w = bgrs[i].shape[:2]
             for c in cur["photos"][i]["clues"]:
+                if is_scene(c["box"], w, h):
+                    delete.add(i)  # the scene itself is the giveaway: editing can't fix it
+                    continue
                 hit = [lk for lk in leaks[i] if covers(pad(lk.box, w, h), c["box"])]
                 if hit:
                     for lk in hit:
@@ -89,7 +93,7 @@ def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> 
         rounds.append({"round": r, "fixed_photos": changed, "granularity": cur["granularity"],
                        "confidence": cur["confidence"]})
     return {"images": images, "leaks": leaks, "rounds": rounds, "after": cur,
-            "verified": rank(cur["granularity"]) <= SAFE_RANK}
+            "verified": rank(cur["granularity"]) <= SAFE_RANK, "delete_suggested": sorted(delete)}
 
 
 def public(res: Dict) -> Dict:

@@ -72,7 +72,7 @@ async function doScan(file) {
     const body = await postJSON("/api/scan", fd);
     state.scan = body;
     // default: redact everything except landmarks (usually the point of the photo)
-    state.on = new Set(body.leaks.filter((l) => l.box && l.category !== "landmark").map((l) => l.id));
+    state.on = new Set(body.leaks.filter((l) => l.box && l.category !== "landmark" && l.category !== "scene").map((l) => l.id));
     // draw the EXIF-transposed upright image: re-render the upload through an <img>
     state.url = URL.createObjectURL(file);
     state.img = await loadImg(state.url);
@@ -98,10 +98,16 @@ function showResult(res) {
   const before = state.scan.attack_before;
   const after = res.rounds[res.rounds.length - 1];
   const v = $("verdict");
-  if (res.verified) {
+  const pct = Math.round((res.hidden_fraction || 0) * 100);
+  const pctNote = pct ? ` ${pct}% of the photo is pixelated.` : "";
+  if (res.verified && pct > 40) {
+    v.className = "verdict warn";
+    v.innerHTML = `Hidden, but ${pct}% of the photo had to be pixelated.
+      <span class="sub">The photo itself is the giveaway. Cropping, or not posting this one, would protect you better than this edit.</span>`;
+  } else if (res.verified) {
     v.className = "verdict ok";
     v.innerHTML = `Verified: the attacker went from ${before.clues.length} clue${before.clues.length === 1 ? "" : "s"} to ${after.clues.length - res.accepted.length}.
-      <span class="sub">Before: ${esc(GRAN_LABEL[before.granularity])}. After: ${esc(GRAN_LABEL[after.granularity])}${res.accepted.length ? ` (${res.accepted.length} clue${res.accepted.length === 1 ? "" : "s"} you chose to keep)` : ""}. All file metadata removed.</span>`;
+      <span class="sub">Before: ${esc(GRAN_LABEL[before.granularity])}. After: ${esc(GRAN_LABEL[after.granularity])}${res.accepted.length ? ` (${res.accepted.length} clue${res.accepted.length === 1 ? "" : "s"} you kept or that cover the whole scene)` : ""}.${pctNote} All file metadata removed.</span>`;
   } else {
     v.className = "verdict warn";
     v.innerHTML = `Not fully safe: the attacker can still use ${res.residual.length} clue${res.residual.length === 1 ? "" : "s"}.

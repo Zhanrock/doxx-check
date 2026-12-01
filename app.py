@@ -99,6 +99,7 @@ def redact(req: RedactReq):
         "accepted": res["accepted"],
         "leaks": [lk.to_dict() for lk in res["leaks"]],
         "metadata_stripped": True,
+        "hidden_fraction": res["hidden_fraction"],
     }
 
 
@@ -147,6 +148,7 @@ def audit_fix(req: FixReq):
         "verified": res["verified"],
         "rounds": res["rounds"],
         "after": _hide({k: res["after"][k] for k in ("granularity", "confidence", "guess")}),
+        "delete_suggested": res["delete_suggested"],
         "after_photos": [{"importance": p["importance"], "clues": p["clues"]} for p in res["after"]["photos"]],
         "photos": [{"index": i, "changed": i in changed, "image": _data_url(img)} for i, img in enumerate(res["images"])],
     }

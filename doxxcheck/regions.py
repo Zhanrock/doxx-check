@@ -6,7 +6,7 @@ from typing import List, Optional
 
 CATEGORIES = [
     "face", "address_number", "street_sign", "vehicle_plate", "transit",
-    "logo_or_uniform", "document", "screen", "reflection", "landmark", "metadata", "other",
+    "logo_or_uniform", "document", "screen", "reflection", "landmark", "scene", "metadata", "other",
 ]
 SEVERITIES = ["high", "medium", "low"]
 
@@ -64,6 +64,27 @@ def covers(region, clue, thresh: float = 0.3) -> bool:
     """True if `region` overlaps a meaningful share of `clue` (clue boxes from models are rough)."""
     a = area(clue)
     return a > 0 and inter(region, clue) / a >= thresh
+
+
+SCENE_FRACTION = 0.35  # a region bigger than this is "the photo itself", not something to hide
+
+
+def frac(box, w: int, h: int) -> float:
+    return area(box) / float(w * h) if box and w and h else 0.0
+
+
+def is_scene(box, w: int, h: int) -> bool:
+    return frac(box, w, h) > SCENE_FRACTION
+
+
+def coverage(boxes, w: int, h: int) -> float:
+    """Share of the image covered by the union of boxes."""
+    import numpy as np
+    m = np.zeros((h, w), dtype=bool)
+    for b in boxes:
+        if b:
+            m[b[1]:b[3], b[0]:b[2]] = True
+    return float(m.mean()) if m.size else 0.0
 
 
 def dedupe(leaks: List[Leak], thresh: float = 0.5) -> List[Leak]:

@@ -268,3 +268,45 @@ def test_busy_model_is_skipped_for_a_while(monkeypatch):
     seen.clear()
     g.ask("b", b"y", "image/jpeg", {})
     assert seen == ["small"]  # "big" is cooling down, not retried
+
+
+class SceneGemini(FakeGemini):
+    """The detector and attacker both point at (almost) the whole photo, like a neon facade."""
+    WHOLE = [20, 20, 980, 980]
+
+    def ask(self, prompt, image, mime, schema, temperature=0.2):
+        if prompt == prompts.DETECTOR_PROMPT:
+            return {"leaks": [{"label": "Neon facade", "category": "logo_or_uniform", "severity": "high",
+                               "reason": "Famous bar front.", "box_2d": self.WHOLE},
+                              {"label": "Block number", "category": "address_number", "severity": "high",
+                               "reason": "Pins the building.", "box_2d": SIGN}]}
+        if prompt == prompts.ATTACKER_PROMPT:
+            return {"clues": [{"what": "famous bar facade", "box_2d": self.WHOLE, "specificity": "high"}],
+                    "location_guess": "x", "granularity": "street", "confidence": 0.8}
+        if prompt == prompts.CROSS_PROMPT:
+            n = len(image)
+            photos = [{"photo": i + 1, "importance": "none", "clues": []} for i in range(n)]
+            photos[0] = {"photo": 1, "importance": "keystone",
+                         "clues": [{"what": "famous bar facade", "box_2d": self.WHOLE, "specificity": "high"}]}
+            return {"photos": photos, "home_guess": "x", "granularity": "street", "confidence": 0.8}
+        return super().ask(prompt, image, mime, schema, temperature)
+
+
+def test_whole_scene_is_flagged_not_destroyed():
+    from doxxcheck import audit
+    g = SceneGemini()
+    img = make_img()
+    res = pipeline.scan(g, img, [])
+    scene = [lk for lk in res["leaks"] if lk.category == "scene"]
+    assert len(scene) == 1 and "don't post this photo" in scene[0].reason
+    # even if the user selects everything, the scene clue is reported, never escalated or auto-added
+    sel = [lk for lk in res["leaks"] if lk.box]
+    v = pipeline.verify(g, img, sel, [])
+    assert not any(lk.id.startswith("auto-") for lk in v["leaks"]) and v["accepted"]
+    assert 0 < v["hidden_fraction"] <= 1
+    # selecting only the small leak keeps most of the photo intact
+    small = [lk for lk in res["leaks"] if lk.box and lk.category != "scene"]
+    assert pipeline.verify(g, img, small, [])["hidden_fraction"] < 0.1
+    # the audit suggests deleting a keystone whose giveaway is the whole scene
+    fx = audit.fix(g, [img, img], audit.run_cross(g, [img, img]))
+    assert fx["delete_suggested"] == [0] and not fx["leaks"][0]

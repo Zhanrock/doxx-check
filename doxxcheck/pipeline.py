@@ -11,7 +11,7 @@ from . import prompts, redact
 from .faces import detect_faces
 from .gemini import Gemini
 from .imageio import shrink_for_model
-from .regions import Leak, covers, dedupe, from_box_2d, iou, pad
+from .regions import Leak, coverage, covers, dedupe, from_box_2d, iou, is_scene, pad
 
 SPEC_TO_SEV = {"high": "high", "medium": "medium", "low": "low"}
 SAFE_GRANULARITY = {"none", "country"}
@@ -64,7 +64,13 @@ def scan(g: Gemini, bgr: np.ndarray, exif: List[Leak]) -> Dict:
             leaks.append(Leak(f"att-{k}", c["what"][:60], "other", SPEC_TO_SEV.get(c["specificity"], "medium"),
                               f"The attacker model used this: {c['what']}", c["box"], source="attacker"))
 
-    return {"width": w, "height": h, "leaks": exif + dedupe(leaks), "attack_before": attack}
+    leaks = dedupe(leaks)
+    for lk in leaks:
+        if lk.box and is_scene(lk.box, w, h):
+            lk.category = "scene"
+            lk.reason = (lk.reason + " This covers most of the photo, so hiding it would ruin it. "
+                         "If this place shouldn't be linked to you, don't post this photo.").strip()
+    return {"width": w, "height": h, "leaks": exif + leaks, "attack_before": attack}
 
 
 def verify(g: Gemini, bgr: np.ndarray, selected: List[Leak], kept: List[Leak],
@@ -76,12 +82,14 @@ def verify(g: Gemini, bgr: np.ndarray, selected: List[Leak], kept: List[Leak],
     """
     h, w = bgr.shape[:2]
     leaks = [copy.copy(lk) for lk in selected if lk.box]
+    scene_clues = []
     kept_boxes = [pad(lk.box, w, h) for lk in kept if lk.box]
     rounds = []
     for r in range(max_rounds + 1):
         out = redact.apply(bgr, leaks)
         att = run_attacker(g, out)
-        accepted = [c for c in att["clues"] if any(covers(kb, c["box"]) for kb in kept_boxes)]
+        accepted = [c for c in att["clues"] if any(covers(kb, c["box"]) for kb in kept_boxes)
+                    or is_scene(c["box"], w, h)]  # whole-scene clues can't be hidden without ruining the photo
         live = [c for c in att["clues"] if c not in accepted]
         rnd = {"round": r, **att, "accepted": accepted, "escalated": [], "added": []}
         rounds.append(rnd)
@@ -91,6 +99,8 @@ def verify(g: Gemini, bgr: np.ndarray, selected: List[Leak], kept: List[Leak],
         for c in live:
             hit = [lk for lk in leaks if covers(pad(lk.box, w, h), c["box"])]
             for lk in hit:
+                if is_scene(lk.box, w, h):
+                    continue
                 if lk.level < redact.MAX_LEVEL and lk.id not in rnd["escalated"]:
                     lk.level += 1
                     rnd["escalated"].append(lk.id)
@@ -108,5 +118,6 @@ def verify(g: Gemini, bgr: np.ndarray, selected: List[Leak], kept: List[Leak],
     live_final = [c for c in final["clues"] if c not in final["accepted"]]
     # verified = the attacker found nothing outside regions the user chose to keep
     verified = not live_final and (bool(final["accepted"]) or final["granularity"] in SAFE_GRANULARITY)
+    hidden = coverage([pad(lk.box, w, h) for lk in leaks], w, h)
     return {"image": out, "leaks": leaks, "rounds": rounds, "verified": verified,
-            "residual": live_final, "accepted": final["accepted"]}
+            "residual": live_final, "accepted": final["accepted"], "hidden_fraction": round(hidden, 3)}
