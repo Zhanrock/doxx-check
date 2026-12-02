@@ -28,7 +28,18 @@ The attacker's actual guess **never leaves the server**. You see how specific it
 
 ## Results
 
-Measured with `eval/run_audit_eval.py` on test personas built from our own photos, scoring whether the attacker's guess was actually *correct* (a separate judge call compares it with the true address) rather than how confident it sounded. Numbers go here once the eval has run; see `eval/results/audit_results.md`.
+Measured with `eval/run_audit_eval.py` on two Singapore personas built from Wikimedia Commons photos (one resident's feed in Toa Payoh Central, 12 posts; an estate in Dover, 6 posts). A separate judge call checks whether each home guess was actually **correct** against the true address, not how confident the attacker sounded.
+
+| Persona | Best single post | All posts together | After Doxx-check | Posts edited |
+|---|---|---|---|---|
+| Dover (6 posts) | neighbourhood | **exact building** | city | 1 |
+| Toa Payoh (12 posts) | exact building | **exact building** | neighbourhood | 1 |
+
+- **Posts leak more together than alone.** In Dover, no single post got the attacker past the neighbourhood, but the six together gave it the right building.
+- **One post usually does the damage.** In Toa Payoh, the guess stayed at "Toa Payoh" for nine posts and jumped to the exact block with the keystone post. Editing that one post took it back to the estate.
+- **The attacker overclaims.** It often said "exact address, 95% sure" when only the neighbourhood was right, which is why the eval scores correctness rather than confidence.
+
+Caveat: Google's stronger models were overloaded on the free tier while we tested, so most answers came from Gemini 3.5 Flash-Lite. A weaker attacker means the "before" numbers are a lower bound on what a stranger could find, and the "after" numbers are verified against that attacker only. Two personas is a small sample.
 
 ## How it works
 
