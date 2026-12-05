@@ -131,7 +131,9 @@ button, a.primary { font: inherit; cursor: pointer; text-decoration: none; displ
 .timeline { display: grid; gap: 10px; max-width: 760px; }
 .step { display: grid; grid-template-columns: 8.5em 1fr; gap: 16px; align-items: start; }
 .step .k { font-weight: 600; padding-top: 12px; }
-.timeline .step + .step .scale span:not(.here) { color: transparent; }
+.scale i { font-style: normal; }
+.timeline .step + .step .scale span:not(.here) i { visibility: hidden; }
+.timeline .step.after { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--ink-soft); }
 
 /* contact sheet */
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 18px; }

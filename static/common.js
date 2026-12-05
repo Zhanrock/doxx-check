@@ -22,7 +22,7 @@ const SCALE = ["Country", "City", "Estate", "Street", "Building"];
 function granBar(g) {
   const lvl = granLevel(g);
   return `<div class="scale${lvl <= 3 ? " safe" : ""}" role="img" aria-label="Can place you to: ${esc(GRAN_LABEL[g] || g)}">${
-    SCALE.map((name, i) => `<span class="${i + 1 <= lvl ? "on" : ""}${i + 1 === lvl ? " here" : ""}">${name}</span>`).join("")}</div>`;
+    SCALE.map((name, i) => `<span class="${i + 1 <= lvl ? "on" : ""}${i + 1 === lvl ? " here" : ""}"><i>${name}</i></span>`).join("")}</div>`;
 }
 
 // Grease-pencil ring around a box: two slightly different loose ellipses, stable per box.

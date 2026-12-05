@@ -109,6 +109,10 @@ async function showFix() {
     ? `${esc(head)}<span class="sub">Before: ${esc(before)}. After: ${esc(GRAN_LABEL[f.after.granularity])}. ${plural(f.photos.filter((p) => p.changed).length, "post")} edited; GPS and other metadata removed from all of them.</span>`
     : `Still too precise: a stranger could find your ${PLACE[f.after.granularity]}.<span class="sub">The attacker still found its way after ${plural(f.rounds.length, "round")}. Consider deleting the keystone posts below instead of editing them.</span>`;
 
+  $("a-timeline").querySelector(".step.after")?.remove();
+  $("a-timeline").insertAdjacentHTML("beforeend",
+    `<div class="step after"><div class="k">After the fix</div>${granBar(f.after.granularity)}</div>`);
+
   $("a-rounds-card").hidden = false;
   $("a-rounds").innerHTML = f.rounds.map((r) =>
     `<li>Edited ${plural(r.fixed_photos.length, "post")} (${r.fixed_photos.map((i) => "#" + (i + 1)).join(", ")}), and the attacker now gets: ${esc(GRAN_LABEL[r.granularity])}.</li>`).join("")
