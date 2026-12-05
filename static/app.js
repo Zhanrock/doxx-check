@@ -5,10 +5,12 @@ let state = { file: null, url: null, scan: null, img: null, on: new Set(), hl: n
 function attackHtml(a) {
   const clues = a.clues.length
     ? `<ul class="clues">${a.clues.map((c) => `<li>${esc(c.what)}</li>`).join("")}</ul>` : `<p class="muted small">No usable clues.</p>`;
-  return `<div class="g">What a stranger can work out · ${Math.round(a.confidence * 100)}% sure</div>
+  return `<div class="g">What a stranger can work out (model says ${Math.round(a.confidence * 100)}% sure)</div>
     <div class="guess">${esc(GRAN_LABEL[a.granularity] || a.granularity)}</div>${granBar(a.granularity)}
     <div class="small">${a.clues.length} clue${a.clues.length === 1 ? "" : "s"} used</div>${clues}`;
 }
+
+const MARK = { high: "#c42b1c", medium: "#d9a21b", low: "#3c6e9e" };
 
 function draw() {
   const { img, scan } = state;
@@ -16,21 +18,14 @@ function draw() {
   cv.width = img.naturalWidth; cv.height = img.naturalHeight;
   const ctx = cv.getContext("2d");
   ctx.drawImage(img, 0, 0);
-  const lw = Math.max(2, Math.round(cv.width / 400));
+  const k = Math.max(0.6, cv.width / 1000);
   scan.leaks.forEach((lk, i) => {
     if (!lk.box) return;
-    const [x1, y1, x2, y2] = lk.box;
     const on = state.on.has(lk.id);
     ctx.globalAlpha = on ? 1 : 0.35;
-    ctx.strokeStyle = COLORS[lk.severity] || "#fff";
-    ctx.lineWidth = state.hl === lk.id ? lw * 2.5 : lw;
-    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    const r = Math.max(11, Math.round(cv.width / 90));
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.beginPath(); ctx.arc(x1, y1, r, 0, 7); ctx.fill();
-    ctx.fillStyle = "#111"; ctx.font = `bold ${Math.round(r * 1.1)}px system-ui`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(i + 1), x1, y1 + 1);
+    const color = MARK[lk.severity] || MARK.high;
+    markerRing(ctx, lk.box, color, state.hl === lk.id ? k * 1.6 : k);
+    markerNote(ctx, String(i + 1), lk.box[0] - 6 * k, lk.box[1] - 4 * k, color, k);
   });
   ctx.globalAlpha = 1;
 }
@@ -59,7 +54,7 @@ function renderList() {
     ul.appendChild(li);
   });
   const n = state.scan.leaks.length;
-  $("count").textContent = `· ${n} found`;
+  $("count").textContent = `(${n} found)`;
 }
 
 async function doScan(file) {
@@ -78,7 +73,7 @@ async function doScan(file) {
     state.img = await loadImg(state.url);
     status();
     $("attack-before").innerHTML = attackHtml(body.attack_before);
-    renderList(); draw();
+    renderList(); draw(); markerReady.then(draw);
     $("drop").hidden = true; $("scan").hidden = false;
   } catch (e) { status("Scan failed: " + e.message, true); }
 }
@@ -111,7 +106,7 @@ function showResult(res) {
   } else {
     v.className = "verdict warn";
     v.innerHTML = `Not fully safe: the attacker can still use ${res.residual.length} clue${res.residual.length === 1 ? "" : "s"}.
-      <span class="sub">${res.residual.map((c) => esc(c.what)).join(" · ")}. Consider cropping these out.</span>`;
+      <span class="sub">${res.residual.map((c) => esc(c.what)).join("; ")}. Consider cropping these out.</span>`;
   }
   $("img-before").src = state.url;
   $("img-after").src = res.image;
@@ -125,7 +120,7 @@ function showResult(res) {
     if (r.added.length) bits.push(`new clue found and hidden: ${r.added.map((id) => esc(names[id] || id)).join(", ")}`);
     if (r.accepted.length) bits.push(`${r.accepted.length} clue(s) in areas you kept`);
     const live = r.clues.length - r.accepted.length;
-    return `<li>Attack ${r.round + 1}: ${live ? `${live} clue${live === 1 ? "" : "s"} found` : "nothing usable"}${bits.length ? " → " + bits.join("; ") : ""}.</li>`;
+    return `<li>Attack ${r.round + 1}: ${live ? `${live} clue${live === 1 ? "" : "s"} found` : "nothing usable"}${bits.length ? ", so " + bits.join("; ") : ""}.</li>`;
   }).join("");
   $("scan").hidden = true; $("result").hidden = false;
   window.scrollTo({ top: 0, behavior: "smooth" });

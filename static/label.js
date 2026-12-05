@@ -4,7 +4,7 @@ const CATS = ["face", "address_number", "street_sign", "vehicle_plate", "transit
   "document", "screen", "reflection", "landmark", "other"];
 let files = [], idx = 0, img = null, labels = {}, drag = null;
 
-CATS.forEach((c, i) => { const o = document.createElement("option"); o.value = c; o.textContent = `${i < 9 ? i + 1 + " · " : ""}${c}`; $("cat").appendChild(o); });
+CATS.forEach((c, i) => { const o = document.createElement("option"); o.value = c; o.textContent = `${i < 9 ? i + 1 + ": " : ""}${c}`; $("cat").appendChild(o); });
 
 const cur = () => files[idx]?.name;
 const boxes = () => (labels[cur()] ||= []);
@@ -22,10 +22,10 @@ function draw() {
   ctx.lineWidth = lw; ctx.font = `${Math.max(14, cv.width / 60)}px system-ui`;
   boxes().forEach((b) => {
     const [x1, y1, x2, y2] = b.box;
-    ctx.strokeStyle = "#7c6cff"; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    ctx.fillStyle = "#7c6cff"; ctx.fillText(b.category, x1 + 4, Math.max(16, y1 - 6));
+    ctx.strokeStyle = "#c42b1c"; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.fillStyle = "#c42b1c"; ctx.fillText(b.category, x1 + 4, Math.max(16, y1 - 6));
   });
-  if (drag?.end) { ctx.strokeStyle = "#ffb547"; const [a, b] = drag.start, [c, d] = drag.end; ctx.strokeRect(a, b, c - a, d - b); }
+  if (drag?.end) { ctx.strokeStyle = "#d9a21b"; const [a, b] = drag.start, [c, d] = drag.end; ctx.strokeRect(a, b, c - a, d - b); }
   $("boxes").innerHTML = boxes().map((b, i) => `<li><span>${b.category} [${b.box.join(", ")}]</span><button class="link" data-i="${i}">remove</button></li>`).join("");
   $("boxes").querySelectorAll("button").forEach((btn) => btn.onclick = () => { boxes().splice(+btn.dataset.i, 1); draw(); });
 }

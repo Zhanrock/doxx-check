@@ -3,7 +3,7 @@ const A = { files: [], urls: [], audit: null, fixed: null };
 
 function renderStrip() {
   $("a-strip").innerHTML = A.urls.map((u, i) =>
-    `<figure class="thumb"><img src="${u}" alt=""><figcaption>${i + 1}. ${esc(A.files[i].name)}</figcaption></figure>`).join("");
+    `<figure class="thumb"><img src="${u}" alt=""><figcaption>${i + 1}  ${esc(A.files[i].name)}</figcaption></figure>`).join("");
 }
 
 function pickPosts(fileList) {
@@ -31,31 +31,32 @@ async function runAudit() {
 }
 
 async function cardCanvas(src, clues, cls) {
-  const img = await loadImg(src);
+  const [img] = await Promise.all([loadImg(src), markerReady]);
   const cv = document.createElement("canvas");
   cv.width = img.naturalWidth; cv.height = img.naturalHeight;
   const ctx = cv.getContext("2d");
   ctx.drawImage(img, 0, 0);
-  ctx.lineWidth = Math.max(3, cv.width / 220);
+  const k = Math.max(1, cv.width / 300);  // frames show at ~230px wide, so thicken the stroke to stay visible
   (clues || []).forEach((c) => {
-    const [x1, y1, x2, y2] = c.box;
-    ctx.strokeStyle = cls === "keystone" ? "#ff5d5d" : COLORS[c.specificity] || "#ffb547";
-    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    const color = cls === "keystone" ? "#c42b1c" : cls === "supporting" ? "#d9a21b" : "#3c6e9e";
+    markerRing(ctx, c.box, color, k);
   });
   return cv;
 }
+
+const PLACE = { exact_address: "building", street: "street", neighbourhood: "estate", city: "city", country: "country", none: "nothing" };
 
 function verdictHtml(gran, gps, after) {
   const lvl = granLevel(gran);
   const what = GRAN_LABEL[gran] || gran;
   if (lvl <= 3 && !gps) {
-    return [`ok`, after ? `Fixed: a stranger can no longer find your block, only "${what}".`
-      : `Good news: from these posts a stranger only gets to "${what}", not your block.`,
+    return [`ok`, after ? `Fixed. A stranger can no longer find your block, only your ${PLACE[gran]}.`
+      : `A stranger can't find your block from these posts, only your ${PLACE[gran]}.`,
       after ? "The attacker ran again on the fixed posts and lost your block. Your general area may still be visible."
             : "Your general area may be visible, but nothing here points to your building."];
   }
   const gpsNote = gps ? ` ${plural(gps, "photo")} also store${gps === 1 ? "s" : ""} GPS in the file, which gives the exact spot by itself.` : "";
-  return [`bad`, `From these posts, a stranger can narrow down where you live to: ${what}.`,
+  return [`bad`, `From these posts, a stranger could find your ${PLACE[gran]}.`,
     `No special skills needed: just a free AI model and these posts.${gpsNote}`];
 }
 
@@ -66,8 +67,7 @@ async function showAudit() {
   $("a-verdict").innerHTML = `${esc(head)}<span class="sub">${esc(sub)}</span>`;
 
   $("a-timeline").innerHTML = a.checkpoints.map((c) =>
-    `<div class="step"><div class="k">After ${plural(c.k, "post")}</div>
-      <div class="lvl">${esc(GRAN_LABEL[c.granularity] || c.granularity)}</div>${granBar(c.granularity)}</div>`).join("");
+    `<div class="step"><div class="k">After ${plural(c.k, "post")}</div>${granBar(c.granularity)}</div>`).join("");
 
   const grid = $("a-grid");
   grid.innerHTML = "";
@@ -75,8 +75,8 @@ async function showAudit() {
     const card = document.createElement("div");
     card.className = "pcard " + p.importance;
     const badge = { keystone: "Keystone", supporting: "Helps", none: "Harmless" }[p.importance];
-    card.innerHTML = `<div class="pc-img"></div>
-      <div class="pc-body"><div><b>${p.index + 1}.</b> <span class="badge ${p.importance}">${badge}</span>
+    card.innerHTML = `<div class="pc-img" data-frame="${p.index + 1}"></div>
+      <div class="pc-body"><div><span class="badge ${p.importance}">${badge}</span>
       ${p.gps ? '<span class="badge keystone">GPS in file</span>' : ""}</div>
       ${p.clues.length ? `<ul class="clues">${p.clues.map((c) => `<li>${esc(c.what)}</li>`).join("")}</ul>` : '<p class="muted small">Nothing used.</p>'}
       <div class="pc-dl"></div></div>`;
@@ -107,11 +107,11 @@ async function showFix() {
   $("a-verdict").className = "verdict " + (cls === "ok" ? "ok" : "warn");
   $("a-verdict").innerHTML = cls === "ok"
     ? `${esc(head)}<span class="sub">Before: ${esc(before)}. After: ${esc(GRAN_LABEL[f.after.granularity])}. ${plural(f.photos.filter((p) => p.changed).length, "post")} edited; GPS and other metadata removed from all of them.</span>`
-    : `Still points to your street or building: ${esc(GRAN_LABEL[f.after.granularity])}.<span class="sub">The attacker still found its way after ${plural(f.rounds.length, "round")}. Consider deleting the keystone posts below instead of editing them.</span>`;
+    : `Still too precise: a stranger could find your ${PLACE[f.after.granularity]}.<span class="sub">The attacker still found its way after ${plural(f.rounds.length, "round")}. Consider deleting the keystone posts below instead of editing them.</span>`;
 
   $("a-rounds-card").hidden = false;
   $("a-rounds").innerHTML = f.rounds.map((r) =>
-    `<li>Edited ${plural(r.fixed_photos.length, "post")} (${r.fixed_photos.map((i) => "#" + (i + 1)).join(", ")}) → attacker now gets: ${esc(GRAN_LABEL[r.granularity])}.</li>`).join("")
+    `<li>Edited ${plural(r.fixed_photos.length, "post")} (${r.fixed_photos.map((i) => "#" + (i + 1)).join(", ")}), and the attacker now gets: ${esc(GRAN_LABEL[r.granularity])}.</li>`).join("")
     || "<li>Nothing to edit; metadata removed.</li>";
 
   const cards = [...$("a-grid").children];

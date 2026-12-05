@@ -16,9 +16,47 @@ function status(msg, err = false) {
   el.innerHTML = err ? esc(msg) : `<span class="spin"></span>${esc(msg)}`;
 }
 
+const SCALE = ["Country", "City", "Estate", "Street", "Building"];
+
+// Map-scale bar: how precisely a stranger can place you. Neighbourhood ("Estate") or broader counts as safe.
 function granBar(g) {
   const lvl = granLevel(g);
-  return `<div class="gran${lvl <= 3 ? " safe" : ""}">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= lvl ? "on" : ""}"></span>`).join("")}</div>`;
+  return `<div class="scale${lvl <= 3 ? " safe" : ""}" role="img" aria-label="Can place you to: ${esc(GRAN_LABEL[g] || g)}">${
+    SCALE.map((name, i) => `<span class="${i + 1 <= lvl ? "on" : ""}${i + 1 === lvl ? " here" : ""}">${name}</span>`).join("")}</div>`;
+}
+
+// Grease-pencil ring around a box: two slightly different loose ellipses, stable per box.
+const markerReady = document.fonts ? document.fonts.load('32px "Permanent Marker"').catch(() => {}) : Promise.resolve();
+function markerRing(ctx, box, color, scale) {
+  const [x1, y1, x2, y2] = box;
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+  const rx = (x2 - x1) / 2 + 10 * scale, ry = (y2 - y1) / 2 + 10 * scale;
+  let seed = (x1 * 31 + y1 * 17 + x2 * 7 + y2) % 997;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.globalAlpha *= 0.9;
+  for (let pass = 0; pass < 2; pass++) {
+    // a slow wobble (two low-frequency waves), so it reads as one hand stroke, not jitter
+    const p1 = rnd() * 6.3, p2 = rnd() * 6.3, a1 = 0.03 + rnd() * 0.03, a2 = 0.02 + rnd() * 0.02;
+    const start = -0.4 + rnd() * 0.8, end = start + Math.PI * 2 + 0.3 + rnd() * 0.2;
+    ctx.lineWidth = (pass ? 2.5 : 4.5) * scale;
+    ctx.beginPath();
+    for (let t = start; t <= end; t += 0.04) {
+      const wob = 1 + a1 * Math.sin(2 * t + p1) + a2 * Math.sin(3 * t + p2) + (t - start) * 0.006;
+      const x = cx + rx * wob * Math.cos(t), y = cy + ry * wob * Math.sin(t);
+      t === start ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function markerNote(ctx, text, x, y, color, scale) {
+  ctx.save();
+  ctx.font = `${Math.round(30 * scale)}px "Permanent Marker", cursive`;
+  ctx.fillStyle = color; ctx.textBaseline = "bottom"; ctx.globalAlpha *= 0.95;
+  ctx.fillText(text, x, y);
+  ctx.restore();
 }
 
 function loadImg(src) {
