@@ -309,7 +309,19 @@ def test_whole_scene_is_flagged_not_destroyed():
     assert pipeline.verify(g, img, small, [])["hidden_fraction"] < 0.1
     # the audit suggests deleting a keystone whose giveaway is the whole scene
     fx = audit.fix(g, [img, img], audit.run_cross(g, [img, img]))
-    assert fx["delete_suggested"] == [0] and not fx["leaks"][0]
+    assert fx["delete_suggested"] == [0] and not fx["leaks"][0]   # no text model: nothing to edit, suggest deleting
+
+
+def test_whole_scene_tries_text_only_first(monkeypatch):
+    from doxxcheck import audit, redact
+    monkeypatch.setattr(redact, "text_available", lambda: True)
+    monkeypatch.setattr(redact, "text_boxes", lambda im: [[100, 100, 260, 140]])
+    g = SceneGemini()
+    img = make_img()
+    fx = audit.fix(g, [img, img], audit.run_cross(g, [img, img]))
+    lk = fx["leaks"][0][0]
+    assert lk.category == "scene" and lk.level == redact.TEXT_ONLY   # hid only the text, never escalated
+    assert fx["delete_suggested"] == [0]                             # attacker still recognised the scene
 
 
 def test_fetch_persona_build_and_candidates(tmp_path, monkeypatch):
