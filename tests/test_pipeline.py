@@ -440,3 +440,46 @@ def test_neighbourhood_is_the_bar(monkeypatch):
     ok, buf = cv2.imencode(".jpg", make_img())
     r = c.post("/api/audit", files=[("files", (f"{i}.jpg", buf.tobytes(), "image/jpeg")) for i in range(3)])
     assert "SECRET-GUESS" not in r.text and all("guess" not in cp for cp in r.json()["checkpoints"])
+
+
+def test_text_only_first_then_escalate(monkeypatch):
+    """Big regions start by hiding just their text; if the attacker still reads it, the whole region goes."""
+    from doxxcheck import redact
+    img = make_img()
+    big = from_box_2d([50, 50, 700, 700], W, H)            # a large clue region (~40% of the frame)
+    text = [big[0] + 40, big[1] + 40, big[0] + 200, big[1] + 80]  # one line of text inside it
+    monkeypatch.setattr(redact, "text_available", lambda: True)
+    monkeypatch.setattr(redact, "text_boxes", lambda im: [text])
+    assert redact.start_level(big, W, H) == redact.TEXT_ONLY
+
+    lk = Leak("x", "sign", "street_sign", "high", "", big, level=redact.TEXT_ONLY)
+    out, edited = redact.apply_with_boxes(img, [lk])
+    assert len(edited) == 1 and edited[0][2] - edited[0][0] < 260   # only the text line changed
+    untouched = [big[2] - 30, big[3] - 30, big[2] - 5, big[3] - 5]
+    x1, y1, x2, y2 = untouched
+    assert np.array_equal(out[y1:y2, x1:x2], img[y1:y2, x1:x2])     # rest of the region kept
+
+    lk.level = 0                                                    # escalation: whole region
+    out2, edited2 = redact.apply_with_boxes(img, [lk])
+    assert edited2[0][2] - edited2[0][0] > big[2] - big[0] - 1
+
+
+def test_text_only_falls_back_when_no_text(monkeypatch):
+    from doxxcheck import redact
+    img = make_img()
+    big = from_box_2d([50, 50, 700, 700], W, H)
+    monkeypatch.setattr(redact, "text_available", lambda: True)
+    monkeypatch.setattr(redact, "text_boxes", lambda im: [])
+    out, edited = redact.apply_with_boxes(img, [Leak("x", "s", "other", "high", "", big, level=redact.TEXT_ONLY)])
+    assert edited and edited[0][2] - edited[0][0] >= big[2] - big[0]   # nothing to target, so pixelate it all
+
+
+def test_verify_reports_only_the_area_actually_edited(monkeypatch):
+    from doxxcheck import redact
+    big = from_box_2d([50, 50, 700, 700], W, H)
+    text = [big[0] + 40, big[1] + 40, big[0] + 200, big[1] + 80]
+    monkeypatch.setattr(redact, "text_available", lambda: True)
+    monkeypatch.setattr(redact, "text_boxes", lambda im: [text])
+    g = FakeGemini(stubborn=0); g.attacks = 1
+    res = pipeline.verify(g, make_img(), [Leak("x", "sign", "street_sign", "high", "", big)], [])
+    assert res["verified"] and res["hidden_fraction"] < 0.05

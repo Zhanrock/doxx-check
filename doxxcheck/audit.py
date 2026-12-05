@@ -76,16 +76,22 @@ def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> 
         for i in targets:
             h, w = bgrs[i].shape[:2]
             for c in cur["photos"][i]["clues"]:
-                if is_scene(c["box"], w, h):
-                    delete.add(i)  # the scene itself is the giveaway: editing can't fix it
-                    continue
+                scene = is_scene(c["box"], w, h)
                 hit = [lk for lk in leaks[i] if covers(pad(lk.box, w, h), c["box"])]
                 if hit:
                     for lk in hit:
-                        lk.level = min(redact.MAX_LEVEL, lk.level + 1)
+                        if lk.category == "scene":
+                            delete.add(i)  # hiding the text wasn't enough and the scene can't be edited away
+                        else:
+                            lk.level = min(redact.MAX_LEVEL, lk.level + 1)
                 else:
-                    leaks[i].append(Leak(f"p{i}-{len(leaks[i])}", c["what"][:60], "other", c["specificity"],
-                                         c["what"], c["box"], source="attacker"))
+                    # smallest edit first: big regions start by hiding only their text
+                    lvl = redact.TEXT_ONLY if scene else redact.start_level(c["box"], w, h)
+                    if scene and not redact.text_available():
+                        delete.add(i)
+                        continue
+                    leaks[i].append(Leak(f"p{i}-{len(leaks[i])}", c["what"][:60], "scene" if scene else "other",
+                                         c["specificity"], c["what"], c["box"], source="attacker", level=lvl))
             changed.append(i)
         if not changed:
             break
@@ -93,8 +99,9 @@ def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> 
         cur = run_cross(g, images)
         rounds.append({"round": r, "fixed_photos": changed, "granularity": cur["granularity"],
                        "confidence": cur["confidence"]})
-    return {"images": images, "leaks": leaks, "rounds": rounds, "after": cur,
-            "verified": rank(cur["granularity"]) <= SAFE_RANK, "delete_suggested": sorted(delete)}
+    verified = rank(cur["granularity"]) <= SAFE_RANK
+    return {"images": images, "leaks": leaks, "rounds": rounds, "after": cur, "verified": verified,
+            "delete_suggested": [] if verified else sorted(delete)}
 
 
 def public(res: Dict) -> Dict:

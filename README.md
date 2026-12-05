@@ -6,7 +6,7 @@ Built for [SLAY HACKS 2026](https://slayy-hacks.devpost.com).
 
 ## The problem
 
-In 2019 a man found a Japanese pop singer's home from her selfies: he spotted a station reflected in her eyes, matched it on Street View, waited there and followed her home ([SCMP](https://www.scmp.com/week-asia/people/article/3052704/japanese-sex-pest-jailed-stalking-pop-idol-ena-matsuoka-using)). It took him patience across many posts. Today a free vision model does the same reasoning in under a minute.
+In 2019, CNA's *Why It Matters* showed how easily this happens in Singapore: from a radio DJ's social media posts alone, they pinned down his running route, the street he lives on and the layout of his home ([CNA, 9 Jan 2019](https://computing.smu.edu.sg/sites/scis.smu.edu.sg/files/news/20190109-CNA-News-Why.pdf)). Doxxing has been an offence under Singapore's Protection from Harassment Act since 1 January 2020, but the law acts after the harm. The same year, a man in Japan found a pop singer's home from her selfies: he spotted a station reflected in her eyes, matched it on Street View, waited there and followed her home ([SCMP](https://www.scmp.com/week-asia/people/article/3052704/japanese-sex-pest-jailed-stalking-pop-idol-ena-matsuoka-using)). It took him patience across many posts. Today a free vision model does the same reasoning in under a minute.
 
 Most people who post a lot (small creators, streamers, anyone with an audience of strangers) check each photo for their face and maybe a house number. Nobody checks what their posts reveal **together**: the same window view twice, a bus stop in one, a uniform crest in another, a parcel label in a third. Each looks harmless; together they point to a street.
 
@@ -55,7 +55,7 @@ posts 1..N ─> cross-post attacker (one multi-image call) ─> per-post clues +
                           no more specific than your estate? → verified, download clean copies
 ```
 
-Pixelation block size scales with each region, because a fixed block size protects a small clue and leaks a large one: 6 → 4 → 3 cells across, then solid fill.
+**Smallest edit first.** For a large flagged region, the first fix hides only the readable text inside it (signs, block numbers, labels), found with a small offline text detector. On a test photo of the Toa Payoh Mall arch this changed 2.6% of the photo instead of 49%. The re-attack checks whether that was enough; only if the attacker still uses the region does Doxx-check pixelate all of it, and then harder: 6 → 4 → 3 blocks across, then solid fill. Block size scales with each region, because a fixed size protects a small clue and leaks a large one.
 
 ## Run it
 
@@ -63,7 +63,7 @@ You need Python 3.10+ and a free Gemini API key from [Google AI Studio](https://
 
 ```bash
 pip install -r requirements.txt
-python scripts/get_models.py          # optional: YuNet face model for the single-photo face pass
+python scripts/get_models.py          # local face + text detectors (recommended; ~2.6 MB)
 cp .env.example .env                  # paste your key into .env (Windows: copy .env.example .env)
 python app.py                         # open http://localhost:8000
 ```
@@ -92,7 +92,7 @@ See [`eval/README.md`](eval/README.md) for how to build the test sets.
 
 ## Built with
 
-FastAPI, OpenCV, Pillow, NumPy, the Gemini API, and [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (OpenCV Zoo, MIT). The region and pixelation code is adapted from the author's own earlier privacy-pipeline code (MIT). Everything else was written during the hackathon.
+FastAPI, OpenCV, Pillow, NumPy, the Gemini API, [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (OpenCV Zoo, MIT) and the [PP-OCRv3 text detector](https://github.com/opencv/opencv_zoo/tree/main/models/text_detection_ppocr) (PaddleOCR via OpenCV Zoo, Apache 2.0). Fonts: Archivo (OFL) and Permanent Marker (Apache 2.0), bundled locally. The region and pixelation code is adapted from the author's own earlier privacy-pipeline code (MIT). Everything else was written during the hackathon.
 
 ## License
 
