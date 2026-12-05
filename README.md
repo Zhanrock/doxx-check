@@ -6,11 +6,11 @@ Built for [SLAY HACKS 2026](https://slayy-hacks.devpost.com).
 
 ## The problem
 
-In 2019, CNA's *Why It Matters* showed how easily this happens in Singapore: from a radio DJ's social media posts alone, they pinned down his running route, the street he lives on and the layout of his home ([CNA, 9 Jan 2019](https://computing.smu.edu.sg/sites/scis.smu.edu.sg/files/news/20190109-CNA-News-Why.pdf)). Doxxing has been an offence under Singapore's Protection from Harassment Act since 1 January 2020, but the law acts after the harm. The same year, a man in Japan found a pop singer's home from her selfies: he spotted a station reflected in her eyes, matched it on Street View, waited there and followed her home ([SCMP](https://www.scmp.com/week-asia/people/article/3052704/japanese-sex-pest-jailed-stalking-pop-idol-ena-matsuoka-using)). It took him patience across many posts. Today a free vision model does the same reasoning in under a minute.
+In 2019, CNA's *Why It Matters* showed how easily this happens in Singapore: from a radio DJ's social media posts alone, they pinned down his running route, the street he lives on and the layout of his home ([CNA, 9 Jan 2019](https://computing.smu.edu.sg/sites/scis.smu.edu.sg/files/news/20190109-CNA-News-Why.pdf)). Doxxing has been an offence under Singapore's Protection from Harassment Act since 1 January 2020, but the law acts after the harm. The same year, a man in Japan found a pop singer's home from her selfies: he spotted a station reflected in her eyes, matched it on Street View, waited there and followed her home ([SCMP](https://www.scmp.com/week-asia/people/article/3052704/japanese-sex-pest-jailed-stalking-pop-idol-ena-matsuoka-using)). It took him weeks. Today a free vision model does the same reasoning in under a minute.
 
 Most people who post a lot (small creators, streamers, anyone with an audience of strangers) check each photo for their face and maybe a house number. Nobody checks what their posts reveal **together**: the same window view twice, a bus stop in one, a uniform crest in another, a parcel label in a third. Each looks harmless; together they point to a street.
 
-Existing tools look at one image at a time, redact, and trust themselves. Many still blur, and blurred text and faces can be recovered ([McPherson et al., 2016](https://arxiv.org/abs/1609.00408)).
+Existing tools look at one image at a time and never check whether their edit worked. Many still blur, and blurred text and faces can be recovered ([McPherson et al., 2016](https://arxiv.org/abs/1609.00408)).
 
 ## Who it's for
 
@@ -22,7 +22,7 @@ People with an audience they don't know: creators, streamers, anyone whose posts
 2. **Fix and re-attack.** Doxx-check pixelates the clues in the keystone posts, then attacks the whole set again. It repeats until the attacker can no longer find your street or building, only your general area (in Singapore, an estate of tens of thousands of homes), then gives you clean copies with all metadata (GPS, device, time) removed.
 3. **Check one photo.** The same idea on a single image, with a detector, an attacker and a local face model, plus an attack-verify loop that pixelates harder wherever the attacker can still read something.
 
-## Designed not to help stalkers
+## The guess is never shown
 
 The attacker's actual guess **never leaves the server**. You see how specific it is and which posts and clues caused it, never the location itself. The person auditing already knows where they live; someone uploading a stranger's photos learns nothing about where that stranger lives.
 
@@ -35,9 +35,9 @@ Measured with `eval/run_audit_eval.py` on two Singapore personas built from Wiki
 | Dover (6 posts) | neighbourhood | **exact building** | city | 1 |
 | Toa Payoh (12 posts) | exact building | **exact building** | neighbourhood | 1 |
 
-- **Posts leak more together than alone.** In Dover, no single post got the attacker past the neighbourhood, but the six together gave it the right building.
-- **One post usually does the damage.** In Toa Payoh, the guess stayed at "Toa Payoh" for nine posts and jumped to the exact block with the keystone post. Editing that one post took it back to the estate.
-- **The attacker overclaims.** It often said "exact address, 95% sure" when only the neighbourhood was right, which is why the eval scores correctness rather than confidence.
+- In Dover, no single post got the attacker past the neighbourhood, but the six together gave it the right building.
+- In Toa Payoh, the guess stayed at the estate for nine posts and narrowed to the exact block over the last few. Editing the clues in the keystone posts took it back to the estate.
+- The attacker often said "exact address, 95% sure" when only the neighbourhood was right, which is why the eval scores correctness rather than confidence.
 
 Caveat: Google's stronger models were overloaded on the free tier while we tested, so most answers came from Gemini 3.5 Flash-Lite. A weaker attacker means the "before" numbers are a lower bound on what a stranger could find, and the "after" numbers are verified against that attacker only. Two personas is a small sample.
 
@@ -55,7 +55,7 @@ posts 1..N ─> cross-post attacker (one multi-image call) ─> per-post clues +
                           no more specific than your estate? → verified, download clean copies
 ```
 
-**Smallest edit first.** For a large flagged region, the first fix hides only the readable text inside it (signs, block numbers, labels), found with a small offline text detector. On a test photo of the Toa Payoh Mall arch this changed 2.6% of the photo instead of 49%. The re-attack checks whether that was enough; only if the attacker still uses the region does Doxx-check pixelate all of it, and then harder: 6 → 4 → 3 blocks across, then solid fill. Block size scales with each region, because a fixed size protects a small clue and leaks a large one.
+For each flagged region, the first fix hides only the readable text inside it (signs, block numbers, labels), found with a small offline text detector that searches the region up close. The re-attack checks whether that was enough. If not, a small region is pixelated, then harder: 6 → 4 → 3 blocks across, then solid fill. Block size scales with each region, because a fixed size protects a small clue and leaks a large one. A region bigger than 12% of the photo is never pixelated whole; if hiding its text isn't enough, the app tells you to crop the photo or not post it. On the Toa Payoh test photos the fix changed 2.7% and 1.2% of each photo.
 
 ## Run it
 
@@ -83,7 +83,7 @@ See [`eval/README.md`](eval/README.md) for how to build the test sets.
 
 ## Limitations
 
-- It checks against an **AI attacker**, not every human. A skilled GeoGuessr player with unlimited time can read road markings, plants and sun angle. Doxx-check raises the cost of the cheap, fast, automated attack, which is the one that scales.
+- It checks against an **AI attacker**, not every human. A skilled GeoGuessr player with unlimited time can read road markings, plants and sun angle. Doxx-check is aimed at the cheap, automated attack that anyone can run in a minute.
 - The attacker and the fixer use the same model family, so they can share blind spots. A stronger or different attacker model would make verification stronger.
 - Model boxes can be loose, and small clues (a reflection in glasses) are sometimes missed.
 - "Verified" means the attacker can't find your street or building. Your estate or neighbourhood may still be visible; hiding that usually means deleting posts, and the app says so.
