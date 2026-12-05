@@ -133,7 +133,7 @@ async function showFix() {
     }
     if ((f.delete_suggested || []).includes(p.index)) {
       card.querySelector(".pc-body").insertAdjacentHTML("beforeend",
-        '<p class="small" style="color:#ffd0d0">The whole scene gives this away. Editing can\'t fix it: consider deleting this post.</p>');
+        '<p class="small" style="color:var(--red)">Hiding the text wasn\'t enough, and editing more would ruin the photo. Crop out what gives it away, or don\'t post this one.</p>');
     }
     card.querySelector(".pc-dl").innerHTML = `<a class="link small" download="post-${p.index + 1}-clean.jpg" href="${p.image}">Download clean copy</a>`;
   }

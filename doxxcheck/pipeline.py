@@ -101,8 +101,8 @@ def verify(g: Gemini, bgr: np.ndarray, selected: List[Leak], kept: List[Leak],
         for c in live:
             hit = [lk for lk in leaks if covers(pad(lk.box, w, h), c["box"])]
             for lk in hit:
-                if is_scene(lk.box, w, h):
-                    continue
+                if is_scene(lk.box, w, h) or redact.over_budget(lk.box, w, h):
+                    continue  # too big to pixelate whole without ruining the photo
                 if lk.level < redact.MAX_LEVEL and lk.id not in rnd["escalated"]:
                     lk.level += 1
                     rnd["escalated"].append(lk.id)

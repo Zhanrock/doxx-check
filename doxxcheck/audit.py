@@ -80,8 +80,8 @@ def fix(g: Gemini, bgrs: List[np.ndarray], final: Dict, max_rounds: int = 3) -> 
                 hit = [lk for lk in leaks[i] if covers(pad(lk.box, w, h), c["box"])]
                 if hit:
                     for lk in hit:
-                        if lk.category == "scene":
-                            delete.add(i)  # hiding the text wasn't enough and the scene can't be edited away
+                        if lk.category == "scene" or redact.over_budget(lk.box, w, h):
+                            delete.add(i)  # hiding the text wasn't enough; editing more would ruin the photo
                         else:
                             lk.level = min(redact.MAX_LEVEL, lk.level + 1)
                 else:

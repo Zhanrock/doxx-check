@@ -315,7 +315,7 @@ def test_whole_scene_is_flagged_not_destroyed():
 def test_whole_scene_tries_text_only_first(monkeypatch):
     from doxxcheck import audit, redact
     monkeypatch.setattr(redact, "text_available", lambda: True)
-    monkeypatch.setattr(redact, "text_boxes", lambda im: [[100, 100, 260, 140]])
+    monkeypatch.setattr(redact, "text_boxes_in", lambda im, box: [[100, 100, 260, 140]])
     g = SceneGemini()
     img = make_img()
     fx = audit.fix(g, [img, img], audit.run_cross(g, [img, img]))
@@ -455,35 +455,43 @@ def test_neighbourhood_is_the_bar(monkeypatch):
 
 
 def test_text_only_first_then_escalate(monkeypatch):
-    """Big regions start by hiding just their text; if the attacker still reads it, the whole region goes."""
+    """Regions start by hiding just their text; a small region escalates to whole if the attacker persists."""
     from doxxcheck import redact
     img = make_img()
-    big = from_box_2d([50, 50, 700, 700], W, H)            # a large clue region (~40% of the frame)
-    text = [big[0] + 40, big[1] + 40, big[0] + 200, big[1] + 80]  # one line of text inside it
+    small = from_box_2d([100, 100, 350, 350], W, H)   # ~6% of the frame: within the edit budget
+    text = [small[0] + 20, small[1] + 20, small[0] + 120, small[1] + 45]
     monkeypatch.setattr(redact, "text_available", lambda: True)
-    monkeypatch.setattr(redact, "text_boxes", lambda im: [text])
-    assert redact.start_level(big, W, H) == redact.TEXT_ONLY
-
-    lk = Leak("x", "sign", "street_sign", "high", "", big, level=redact.TEXT_ONLY)
+    monkeypatch.setattr(redact, "text_boxes_in", lambda im, box: [text])
+    assert redact.start_level(small, W, H) == redact.TEXT_ONLY
+    lk = Leak("x", "sign", "street_sign", "high", "", small, level=redact.TEXT_ONLY)
     out, edited = redact.apply_with_boxes(img, [lk])
-    assert len(edited) == 1 and edited[0][2] - edited[0][0] < 260   # only the text line changed
-    untouched = [big[2] - 30, big[3] - 30, big[2] - 5, big[3] - 5]
-    x1, y1, x2, y2 = untouched
-    assert np.array_equal(out[y1:y2, x1:x2], img[y1:y2, x1:x2])     # rest of the region kept
-
-    lk.level = 0                                                    # escalation: whole region
+    assert len(edited) == 1 and edited[0][2] - edited[0][0] < 150    # only the text line changed
+    lk.level = 0                                                      # escalation: the whole (small) region
     out2, edited2 = redact.apply_with_boxes(img, [lk])
-    assert edited2[0][2] - edited2[0][0] > big[2] - big[0] - 1
+    assert edited2[0][2] - edited2[0][0] >= small[2] - small[0]
 
 
-def test_text_only_falls_back_when_no_text(monkeypatch):
+def test_big_region_is_never_pixelated_whole(monkeypatch):
+    """Over the edit budget: only text is ever hidden, even after escalation or when no text is found."""
+    from doxxcheck import redact
+    from doxxcheck.regions import coverage
+    img = make_img()
+    big = from_box_2d([50, 50, 700, 700], W, H)          # ~40% of the frame
+    monkeypatch.setattr(redact, "text_available", lambda: True)
+    monkeypatch.setattr(redact, "text_boxes_in", lambda im, box: [])
+    for level in (redact.TEXT_ONLY, 0, 2):
+        out, edited = redact.apply_with_boxes(img, [Leak("x", "s", "other", "high", "", big, level=level)])
+        assert coverage(edited, W, H) == 0 and np.array_equal(out, img)
+
+
+def test_small_region_without_text_is_pixelated(monkeypatch):
     from doxxcheck import redact
     img = make_img()
-    big = from_box_2d([50, 50, 700, 700], W, H)
+    small = from_box_2d([100, 100, 350, 350], W, H)
     monkeypatch.setattr(redact, "text_available", lambda: True)
-    monkeypatch.setattr(redact, "text_boxes", lambda im: [])
-    out, edited = redact.apply_with_boxes(img, [Leak("x", "s", "other", "high", "", big, level=redact.TEXT_ONLY)])
-    assert edited and edited[0][2] - edited[0][0] >= big[2] - big[0]   # nothing to target, so pixelate it all
+    monkeypatch.setattr(redact, "text_boxes_in", lambda im, box: [])
+    out, edited = redact.apply_with_boxes(img, [Leak("x", "s", "other", "high", "", small, level=redact.TEXT_ONLY)])
+    assert edited and edited[0][2] - edited[0][0] >= small[2] - small[0]   # nothing to target, region is small: pixelate it
 
 
 def test_verify_reports_only_the_area_actually_edited(monkeypatch):
@@ -491,7 +499,7 @@ def test_verify_reports_only_the_area_actually_edited(monkeypatch):
     big = from_box_2d([50, 50, 700, 700], W, H)
     text = [big[0] + 40, big[1] + 40, big[0] + 200, big[1] + 80]
     monkeypatch.setattr(redact, "text_available", lambda: True)
-    monkeypatch.setattr(redact, "text_boxes", lambda im: [text])
+    monkeypatch.setattr(redact, "text_boxes_in", lambda im, box: [text])
     g = FakeGemini(stubborn=0); g.attacks = 1
     res = pipeline.verify(g, make_img(), [Leak("x", "sign", "street_sign", "high", "", big)], [])
     assert res["verified"] and res["hidden_fraction"] < 0.05
