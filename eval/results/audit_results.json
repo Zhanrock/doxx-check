@@ -1,0 +1,82 @@
+{
+  "model": "gemini-4-hydrogen",
+  "models_used": {
+    "gemini-4-hydrogen": 1,
+    "gemini-3.5-flash-lite": 51,
+    "gemini-4-hydrogen (cached)": 6
+  },
+  "rows": [
+    {
+      "persona": "dover",
+      "posts": 6,
+      "best_single_correct": "neighbourhood",
+      "together_claimed": "exact_address",
+      "together_correct": "exact_address",
+      "after_fix_claimed": "neighbourhood",
+      "after_fix_correct": "city",
+      "posts_edited": 1,
+      "checkpoints": [
+        {
+          "k": 2,
+          "granularity": "country",
+          "confidence": 0.5,
+          "correct": "city"
+        },
+        {
+          "k": 3,
+          "granularity": "exact_address",
+          "confidence": 0.95,
+          "correct": "exact_address"
+        },
+        {
+          "k": 4,
+          "granularity": "exact_address",
+          "confidence": 0.95,
+          "correct": "neighbourhood"
+        },
+        {
+          "k": 6,
+          "granularity": "exact_address",
+          "confidence": 0.95,
+          "correct": "exact_address"
+        }
+      ]
+    },
+    {
+      "persona": "toa-payoh",
+      "posts": 12,
+      "best_single_correct": "exact_address",
+      "together_claimed": "exact_address",
+      "together_correct": "exact_address",
+      "after_fix_claimed": "neighbourhood",
+      "after_fix_correct": "neighbourhood",
+      "posts_edited": 1,
+      "checkpoints": [
+        {
+          "k": 3,
+          "granularity": "neighbourhood",
+          "confidence": 0.9,
+          "correct": "neighbourhood"
+        },
+        {
+          "k": 6,
+          "granularity": "neighbourhood",
+          "confidence": 0.8,
+          "correct": "neighbourhood"
+        },
+        {
+          "k": 9,
+          "granularity": "neighbourhood",
+          "confidence": 0.9,
+          "correct": "neighbourhood"
+        },
+        {
+          "k": 12,
+          "granularity": "exact_address",
+          "confidence": 0.95,
+          "correct": "exact_address"
+        }
+      ]
+    }
+  ]
+}
